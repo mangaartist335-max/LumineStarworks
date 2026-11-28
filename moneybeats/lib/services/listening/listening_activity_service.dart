@@ -68,6 +68,9 @@ class _LiveSession {
   int elapsedMs = 0;
   int contentMs = 0;
   int positionMs = 0;
+
+  /// Furthest point reached by verified playback (not by seeking).
+  int furthestPlayedMs = 0;
   bool reachedEnd = false;
   bool endEventSeen = false;
   bool finalized = false;
@@ -254,6 +257,18 @@ class ListeningActivityService {
     }
     if (live.finalized) return;
 
+    if (status.phase == PlaybackPhase.completed) {
+      // The queue played to its end.
+      if (live.status == ListeningSessionStatus.active) {
+        _observe(_player.positionState.position, allowReplay: false);
+      }
+      _creditTail(live);
+      live.reachedEnd = true;
+      _end(SessionEnd.autoAdvanced);
+      _emit();
+      return;
+    }
+
     final next = status.phase == PlaybackPhase.completed
         ? ListeningSessionStatus.paused
         : status.isActuallyPlaying
@@ -265,11 +280,21 @@ class ListeningActivityService {
     if (live.status == ListeningSessionStatus.active &&
         next != ListeningSessionStatus.active) {
       // Credit the last stretch up to this moment before stopping the clock.
-      _observe(_player.positionState.position);
+      _observe(_player.positionState.position, allowReplay: false);
       live.lastObservation = null;
     }
 
     final previous = live.status;
+    if (next == ListeningSessionStatus.active &&
+        previous != ListeningSessionStatus.active &&
+        previous != ListeningSessionStatus.created &&
+        _playedToEnd(live) &&
+        _player.positionState.position.inMilliseconds < 3000) {
+      // Some engines pass through buffering when a song loops (repeat one):
+      // sound starting again from the top after the end is a new session.
+      _restart(live, _player.positionState.position.inMilliseconds);
+      return;
+    }
     if (next != previous) {
       live.status = next;
       if (next == ListeningSessionStatus.active) {
@@ -292,12 +317,25 @@ class ListeningActivityService {
       }
     }
 
-    if (status.phase == PlaybackPhase.completed) {
-      // The queue played to its end.
-      live.reachedEnd = live.reachedEnd || _atEnd(live, live.positionMs);
-      _end(SessionEnd.autoAdvanced);
-    }
     _emit();
+  }
+
+  /// The engine reports a song finished a moment after its last position
+  /// report. If it was playing right up to then, the short remaining tail
+  /// (at most the position tolerance) was heard too.
+  void _creditTail(_LiveSession live) {
+    final playing =
+        live.status == ListeningSessionStatus.active ||
+        live.status == ListeningSessionStatus.buffering;
+    final gap = live.durationMs - live.positionMs;
+    if (!playing || live.durationMs <= 0 || gap <= 0) return;
+    if (gap > policy.positionTolerance.inMilliseconds) return;
+    final speed = _player.speed;
+    live.coverage.add(live.positionMs, live.durationMs);
+    live.contentMs += gap;
+    _addElapsed(live, (gap / speed).round(), speed);
+    live.positionMs = live.durationMs;
+    live.lastObservation = null;
   }
 
   void _onLifecycle(PlaybackLifecycleEvent event) {
@@ -327,6 +365,15 @@ class ListeningActivityService {
           return;
         }
         live.endEventSeen = true;
+        if (_playedToEnd(live) && live.positionMs < 3000) {
+          // The engine reported the loop after the position had already
+          // gone back to the start (repeat one): a new session.
+          live.reachedEnd = true;
+          _event(live, ListeningEventType.trackCompleted);
+          _restart(live, live.positionMs);
+          return;
+        }
+        _creditTail(live);
         // The song reached its end; coverage decides whether it counts as
         // completed or skipped.
         live.reachedEnd = true;
@@ -394,20 +441,12 @@ class ListeningActivityService {
     // again (repeat one): that's a new listening session.
     if (allowReplay &&
         step.kind == ProgressKind.jumpedBack &&
-        live.reachedEnd &&
+        _playedToEnd(live) &&
         media < 3000) {
       _addElapsed(live, step.elapsedCreditMs, speed);
       // Move the baseline on, so ending the session adds nothing twice.
       live.lastObservation = current;
-      _end(SessionEnd.replayed);
-      final replay = _begin(live.track, replay: true);
-      replay.status = ListeningSessionStatus.active;
-      replay.lastObservation = current;
-      replay.positionMs = media;
-      _event(replay, ListeningEventType.playbackStarted);
-      _countPlay(replay);
-      _persist(replay);
-      _emit();
+      _restart(live, media);
       return;
     }
 
@@ -421,6 +460,7 @@ class ListeningActivityService {
         live.contentMs += end - from;
       }
       if (_atEnd(live, to)) live.reachedEnd = true;
+      if (to > live.furthestPlayedMs) live.furthestPlayedMs = to;
     }
     final flag = step.flag;
     if (flag != null) {
@@ -439,6 +479,32 @@ class ListeningActivityService {
         policy.checkpointInterval.inMilliseconds) {
       _checkpoint(live);
     }
+    _emit();
+  }
+
+  /// Whether verified playback got to (or very near) the end of the song.
+  bool _playedToEnd(_LiveSession live) =>
+      live.reachedEnd ||
+      (live.durationMs > 0 &&
+          live.furthestPlayedMs >=
+              live.durationMs - policy.positionTolerance.inMilliseconds);
+
+  /// The song started again after reaching its end: close this session and
+  /// open a new one for the same track, already playing from [mediaMs].
+  void _restart(_LiveSession live, int mediaMs) {
+    _end(SessionEnd.replayed);
+    final replay = _begin(live.track, replay: true);
+    if (replay.status != ListeningSessionStatus.active) {
+      replay.status = ListeningSessionStatus.active;
+      _event(replay, ListeningEventType.playbackStarted);
+      _countPlay(replay);
+      _persist(replay);
+    }
+    replay.lastObservation = PlaybackObservation(
+      mediaMs: mediaMs,
+      monoMs: _mono.nowMs,
+    );
+    replay.positionMs = mediaMs;
     _emit();
   }
 

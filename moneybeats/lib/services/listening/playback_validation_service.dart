@@ -102,6 +102,10 @@ class PlaybackValidationService {
     final dt = next.monoMs - previous.monoMs;
     if (dt <= 0) return const ProgressAssessment(kind: ProgressKind.stalled);
     final advance = next.mediaMs - previous.mediaMs;
+    if (advance < 0 && -advance <= policy.positionJitter.inMilliseconds) {
+      // Position jitter, not a seek.
+      return const ProgressAssessment(kind: ProgressKind.stalled);
+    }
     final expected = dt * speed;
     final tolerance = policy.positionTolerance.inMilliseconds + expected * 0.1;
     final consistent = advance >= 0 && (advance - expected).abs() <= tolerance;
@@ -123,11 +127,15 @@ class PlaybackValidationService {
       if (advance == 0) {
         return const ProgressAssessment(kind: ProgressKind.stalled);
       }
+      // Stopwatch time, but never more than the song actually advanced.
+      final heard =
+          (advance / speed).round() +
+          policy.elapsedJitterAllowance.inMilliseconds;
       return ProgressAssessment(
         kind: ProgressKind.progressed,
         playedFromMs: previous.mediaMs,
         playedToMs: next.mediaMs,
-        elapsedCreditMs: dt,
+        elapsedCreditMs: math.min(dt, heard),
       );
     }
 
@@ -137,11 +145,15 @@ class PlaybackValidationService {
         flag: IntegrityFlag.observationGap,
       );
     }
-    // A jump. The real time still passed with audio playing, but none of the
-    // song between the two positions is counted as heard.
+    // A jump. None of the song between the two positions is counted as
+    // heard, and at most a moment of real time (a jump's duration can't be
+    // trusted as playback).
     return ProgressAssessment(
       kind: advance > 0 ? ProgressKind.jumpedForward : ProgressKind.jumpedBack,
-      elapsedCreditMs: dt,
+      elapsedCreditMs: math.min(
+        dt,
+        policy.elapsedJitterAllowance.inMilliseconds,
+      ),
       flag: IntegrityFlag.positionDiscontinuity,
     );
   }

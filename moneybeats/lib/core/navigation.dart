@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:moneybeats/core/constants/layout.dart';
 import 'package:moneybeats/features/library/collection_screen.dart';
 import 'package:moneybeats/features/player/now_playing_screen.dart';
+import 'package:moneybeats/features/search/search_screen.dart';
 
 /// The main sections of the app.
 enum AppTab {
@@ -9,6 +11,7 @@ enum AppTab {
   search('Search', Icons.search_rounded, Icons.manage_search_rounded),
   library('Library', Icons.library_music_outlined, Icons.library_music_rounded),
   studio('Studio', Icons.tune_rounded, Icons.graphic_eq_rounded),
+  activity('Activity', Icons.bar_chart_outlined, Icons.bar_chart_rounded),
   wallet(
     'Wallet',
     Icons.account_balance_wallet_outlined,
@@ -19,6 +22,10 @@ enum AppTab {
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+
+  /// The phone's bottom bar. Search opens from the Home and Library headers
+  /// there; wide windows list every tab in the sidebar.
+  static const phoneTabs = [home, library, studio, activity, wallet];
 }
 
 /// Owns one navigator per tab so detail pages keep the mini player and the
@@ -96,6 +103,25 @@ abstract final class AppNav {
     final shell = ref.read(shellControllerProvider);
     if (shell.tab != AppTab.studio) shell.selectTab(AppTab.studio);
     shell.currentNavigator?.popUntil((route) => route.isFirst);
+  }
+
+  /// Search: its own tab in the sidebar; on phones it opens as a page in
+  /// the current tab, so the bottom bar stays as it is.
+  static void openSearch(BuildContext context, WidgetRef ref) {
+    final shell = ref.read(shellControllerProvider);
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
+    if (wide) {
+      shell.selectTab(AppTab.search);
+      return;
+    }
+    shell.push(MaterialPageRoute<void>(builder: (_) => const SearchScreen()));
+  }
+
+  /// Opens the Activity tab (closing Now Playing if it is open).
+  static void openActivity(BuildContext context, WidgetRef ref) {
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    final shell = ref.read(shellControllerProvider);
+    if (shell.tab != AppTab.activity) shell.selectTab(AppTab.activity);
   }
 
   static Future<void> openNowPlaying(BuildContext context) {

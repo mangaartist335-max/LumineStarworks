@@ -1,15 +1,20 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:moneybeats/core/constants/layout.dart';
+import 'package:moneybeats/core/navigation.dart';
+import 'package:moneybeats/core/providers.dart';
 import 'package:moneybeats/core/theme/app_colors.dart';
+import 'package:moneybeats/models/rewards.dart';
 
-/// Reserved for the future rewards system. Phase 1 shows a zero balance and
-/// a coming-soon message only; no earnings are calculated or simulated.
-class WalletScreen extends StatelessWidget {
+/// Reserved for the future rewards system. Every figure is zero: no
+/// earnings are calculated, simulated or connected to any bank.
+class WalletScreen extends ConsumerWidget {
   const WalletScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final balances = ref.watch(walletBalancesProvider);
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -58,7 +63,7 @@ class WalletScreen extends StatelessWidget {
                   Semantics(
                     label: 'Balance: zero dollars',
                     child: Text(
-                      r'$0.00',
+                      balances.available.format(),
                       key: const Key('wallet-balance'),
                       style: theme.textTheme.displaySmall?.copyWith(
                         fontSize: 44,
@@ -85,6 +90,30 @@ class WalletScreen extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: _SmallBalance(
+                    label: 'Pending balance',
+                    amount: balances.pending,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: _SmallBalance(
+                    label: 'Lifetime paid rewards',
+                    amount: balances.lifetimePaid,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton.icon(
+              onPressed: () => AppNav.openActivity(context, ref),
+              icon: const Icon(Icons.bar_chart_rounded),
+              label: const Text('See your listening activity'),
             ),
             const SizedBox(height: AppSpacing.xl),
             Text(
@@ -114,6 +143,44 @@ class WalletScreen extends StatelessWidget {
               icon: Icons.savings_rounded,
               title: 'Easy withdrawals',
               message: 'Move your balance out whenever you like.',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SmallBalance extends StatelessWidget {
+  const _SmallBalance({required this.label, required this.amount});
+
+  final String label;
+  final Money amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Semantics(
+        container: true,
+        label: '$label: ${amount.format()}',
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: theme.textTheme.bodySmall),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              amount.format(),
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ],
         ),

@@ -118,6 +118,12 @@ class HomeScreen extends ConsumerWidget {
                         style: theme.textTheme.headlineSmall,
                       ),
                     ),
+                    if (!isDesktop)
+                      IconButton(
+                        tooltip: 'Search',
+                        onPressed: () => AppNav.openSearch(context, ref),
+                        icon: const Icon(Icons.search_rounded),
+                      ),
                     IconButton(
                       tooltip: 'Import music',
                       onPressed: () => startImport(context, ref),

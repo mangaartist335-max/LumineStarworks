@@ -126,6 +126,8 @@ class ListeningPolicy {
     this.minimumRecordedPlayback = const Duration(seconds: 2),
     this.maxObservationGap = const Duration(seconds: 5),
     this.positionTolerance = const Duration(milliseconds: 1500),
+    this.elapsedJitterAllowance = const Duration(milliseconds: 250),
+    this.positionJitter = const Duration(milliseconds: 50),
     this.checkpointInterval = const Duration(seconds: 15),
     this.endTolerance = const Duration(milliseconds: 1200),
     this.streakMinimumPerDay = const Duration(minutes: 1),
@@ -150,6 +152,15 @@ class ListeningPolicy {
   /// How far the position may differ from what elapsed time and speed
   /// predict before it counts as a jump (seek, loop, glitch).
   final Duration positionTolerance;
+
+  /// Real time credited for a step is never more than the song actually
+  /// advanced (divided by the speed) plus this allowance for timing jitter.
+  /// Engines can say "playing" a moment before sound flows; that wait isn't
+  /// listening.
+  final Duration elapsedJitterAllowance;
+
+  /// Tiny backwards steps some engines report while playing; not seeks.
+  final Duration positionJitter;
 
   /// How often an open session is saved while playing.
   final Duration checkpointInterval;

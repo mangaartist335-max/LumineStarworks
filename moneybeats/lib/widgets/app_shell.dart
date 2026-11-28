@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,7 @@ import 'package:moneybeats/core/constants/layout.dart';
 import 'package:moneybeats/core/navigation.dart';
 import 'package:moneybeats/core/providers.dart';
 import 'package:moneybeats/core/theme/app_colors.dart';
+import 'package:moneybeats/features/activity/activity_screen.dart';
 import 'package:moneybeats/features/home/home_screen.dart';
 import 'package:moneybeats/features/library/collection_screen.dart';
 import 'package:moneybeats/features/library/import_actions.dart';
@@ -53,6 +56,7 @@ class _AppShellState extends ConsumerState<AppShell>
     AppTab.search => const SearchScreen(),
     AppTab.library => const LibraryScreen(),
     AppTab.studio => const StudioScreen(),
+    AppTab.activity => const ActivityScreen(),
     AppTab.wallet => const WalletScreen(),
   };
 
@@ -132,10 +136,10 @@ class _PhoneFrame extends StatelessWidget {
           const ImportProgressBanner(),
           const MiniPlayer(),
           NavigationBar(
-            selectedIndex: shell.tab.index,
-            onDestinationSelected: (i) => shell.selectTab(AppTab.values[i]),
+            selectedIndex: math.max(0, AppTab.phoneTabs.indexOf(shell.tab)),
+            onDestinationSelected: (i) => shell.selectTab(AppTab.phoneTabs[i]),
             destinations: [
-              for (final tab in AppTab.values)
+              for (final tab in AppTab.phoneTabs)
                 NavigationDestination(
                   icon: Icon(tab.icon),
                   selectedIcon: Icon(tab.selectedIcon),

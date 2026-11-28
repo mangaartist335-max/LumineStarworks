@@ -30,3 +30,26 @@ String greetingFor(DateTime now) {
   if (hour < 18) return 'Good afternoon';
   return 'Good evening';
 }
+
+/// Listening time, short: `2h 34m`, `34m`, `45s`.
+String formatListening(Duration duration) {
+  if (duration.isNegative) return '0s';
+  final hours = duration.inHours;
+  final minutes = duration.inMinutes.remainder(60);
+  if (hours > 0) return '${hours}h ${minutes}m';
+  if (duration.inMinutes > 0) return '${duration.inMinutes}m';
+  return '${duration.inSeconds}s';
+}
+
+/// Listening time in hours with one decimal: `18.6 hrs`.
+String formatHours(Duration duration) {
+  final hours = duration.inMilliseconds / Duration.millisecondsPerHour;
+  if (hours < 1) return formatListening(duration);
+  return '${hours.toStringAsFixed(1)} hrs';
+}
+
+/// `9 AM`, `12 PM`, `11 PM`.
+String formatHour(int hour) {
+  final h = hour % 12 == 0 ? 12 : hour % 12;
+  return '$h ${hour < 12 ? 'AM' : 'PM'}';
+}

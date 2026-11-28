@@ -297,7 +297,14 @@ void main() {
         .map((e) => '${e.type.name}:${names[e.trackId]}')
         .join(' ');
     final types = events.map((e) => e.type).toSet();
-    expect(types, containsAll(PlaybackLifecycleType.values), reason: timeline);
+    // Interruptions and output changes need a call or a headset; the engine
+    // tests cover those.
+    final expected = PlaybackLifecycleType.values.toSet()
+      ..removeAll({
+        PlaybackLifecycleType.interrupted,
+        PlaybackLifecycleType.outputChanged,
+      });
+    expect(types, containsAll(expected), reason: timeline);
     final firstStart = events.firstWhere(
       (e) => e.type == PlaybackLifecycleType.started,
     );

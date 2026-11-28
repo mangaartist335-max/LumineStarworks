@@ -4,6 +4,7 @@ import 'package:moneybeats/core/constants/layout.dart';
 import 'package:moneybeats/core/navigation.dart';
 import 'package:moneybeats/core/providers.dart';
 import 'package:moneybeats/core/theme/app_colors.dart';
+import 'package:moneybeats/features/activity/activity_widgets.dart';
 import 'package:moneybeats/features/library/collection_screen.dart';
 import 'package:moneybeats/features/player/mini_player.dart';
 import 'package:moneybeats/features/player/playback_providers.dart';
@@ -332,6 +333,19 @@ void _showQueueSheet(BuildContext context) {
   );
 }
 
+/// The live listening session for this song; tap for the Activity tab.
+class _SessionChip extends ConsumerWidget {
+  const _SessionChip({required this.trackId});
+
+  final String trackId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => LiveSessionChip(
+    trackId: trackId,
+    onTap: () => AppNav.openActivity(context, ref),
+  );
+}
+
 class _PhoneLayout extends StatelessWidget {
   const _PhoneLayout({required this.track, required this.onClose});
 
@@ -360,7 +374,7 @@ class _PhoneLayout extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           child: _TitleRow(track: track),
         ),
-        const SizedBox(height: AppSpacing.md),
+        _SessionChip(trackId: track.id),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           child: SeekBar(),
@@ -429,7 +443,7 @@ class _WideLayout extends StatelessWidget {
                           ),
                           const SizedBox(height: AppSpacing.xl),
                           _TitleRow(track: track),
-                          const SizedBox(height: AppSpacing.md),
+                          _SessionChip(trackId: track.id),
                           const SeekBar(),
                           const SizedBox(height: AppSpacing.sm),
                           const _Transport(),

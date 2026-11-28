@@ -56,7 +56,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   AppSpacing.gutter,
                   AppSpacing.md,
                 ),
-                child: Text('Search', style: theme.textTheme.headlineSmall),
+                child: Row(
+                  children: [
+                    // Opened as a page (phones): offer a way back.
+                    if (Navigator.of(context).canPop()) ...[
+                      IconButton(
+                        tooltip: 'Back',
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                    ],
+                    Text('Search', style: theme.textTheme.headlineSmall),
+                  ],
+                ),
               ),
             ),
             SliverPersistentHeader(

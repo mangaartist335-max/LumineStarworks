@@ -157,8 +157,13 @@ void main() {
     await _pumpApp(tester);
     await tester.tap(find.text('Wallet'));
     await _settle(tester);
-    expect(find.byKey(const Key('wallet-balance')), findsOneWidget);
-    expect(find.text(r'$0.00'), findsOneWidget);
+    final balance = find.byKey(const Key('wallet-balance'));
+    expect(balance, findsOneWidget);
+    expect(tester.widget<Text>(balance).data, r'$0.00');
+    // Available, pending and lifetime paid: all zero, nothing simulated.
+    expect(find.text(r'$0.00'), findsNWidgets(3));
+    expect(find.text('Pending balance'), findsOneWidget);
+    expect(find.text('Lifetime paid rewards'), findsOneWidget);
     expect(find.text('Rewards coming soon'), findsOneWidget);
   });
 
@@ -259,9 +264,11 @@ void main() {
         makeTrack('b', title: 'Desert Road', artist: 'Sandy'),
       ],
     );
-    await tester.tap(find.text('Search'));
+    // On phones, search opens from the Home header.
+    await tester.tap(find.byTooltip('Search'));
     await _settle(tester);
     expect(find.text('Browse your library'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'lagoon');
     await _settle(tester);

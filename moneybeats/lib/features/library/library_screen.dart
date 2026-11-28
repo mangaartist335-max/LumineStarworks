@@ -68,6 +68,12 @@ class LibraryScreen extends ConsumerWidget {
                       style: theme.textTheme.headlineSmall,
                     ),
                   ),
+                  if (MediaQuery.sizeOf(context).width < AppBreakpoints.desktop)
+                    IconButton(
+                      tooltip: 'Search',
+                      onPressed: () => AppNav.openSearch(context, ref),
+                      icon: const Icon(Icons.search_rounded),
+                    ),
                   IconButton(
                     tooltip: 'New playlist',
                     onPressed: () => createPlaylistFlow(context, ref),
