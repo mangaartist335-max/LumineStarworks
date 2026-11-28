@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moneybeats/core/providers.dart';
 import 'package:moneybeats/features/library/library_providers.dart';
 import 'package:moneybeats/models/track.dart';
-import 'package:moneybeats/services/listening_tracker.dart';
 import 'package:moneybeats/services/playback_session_keeper.dart';
 
 /// Connects the long-lived services once the app starts:
@@ -13,12 +12,11 @@ import 'package:moneybeats/services/playback_session_keeper.dart';
 /// * restores the last playback session after the library loads,
 /// * keeps queued tracks in sync with library edits (favourites, lengths),
 /// * stores exact durations discovered by the audio engine,
-/// * records listening activity and saves the session as you listen.
+/// * starts listening activity tracking and saves the session as you listen.
 class PlaybackCoordinator {
   PlaybackCoordinator(this._ref);
 
   final Ref _ref;
-  ListeningTracker? _tracker;
   PlaybackSessionKeeper? _keeper;
   StreamSubscription<Object?>? _durationSub;
   bool _restored = false;
@@ -26,11 +24,9 @@ class PlaybackCoordinator {
   void start() {
     final player = _ref.read(audioPlayerServiceProvider);
 
-    _tracker = ListeningTracker(
-      player: player,
-      tracks: _ref.read(trackRepositoryProvider),
-      listening: _ref.read(listeningRepositoryProvider),
-    )..start();
+    // Listening activity is tracked by its own long-lived service, attached
+    // to the same audio engine. Reading it starts it.
+    _ref.read(listeningActivityServiceProvider);
 
     final keeper = _keeper = PlaybackSessionKeeper(
       player: player,
@@ -62,7 +58,6 @@ class PlaybackCoordinator {
   Future<void> dispose() async {
     _keeper?.stopTimers();
     await _durationSub?.cancel();
-    await _tracker?.dispose();
     // The session is already saved on every queue change, on pause and every
     // few seconds while playing, so nothing needs writing here.
     await _keeper?.dispose();

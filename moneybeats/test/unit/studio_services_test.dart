@@ -7,12 +7,13 @@ import 'package:just_audio/just_audio.dart' show AndroidEqualizer;
 import 'package:moneybeats/models/audio_effects.dart';
 import 'package:moneybeats/models/track.dart';
 import 'package:moneybeats/repositories/app_database.dart';
+import 'package:moneybeats/models/listening.dart';
 import 'package:moneybeats/repositories/audio_preset_repository.dart';
+import 'package:moneybeats/repositories/listening_session_repository.dart';
 import 'package:moneybeats/repositories/track_repository.dart';
 import 'package:moneybeats/services/android_audio_processor.dart';
 import 'package:moneybeats/services/audio_effects_service.dart';
 import 'package:moneybeats/services/import_service.dart';
-import 'package:moneybeats/services/listening_tracker.dart';
 import 'package:moneybeats/services/platform_audio_processor.dart';
 import 'package:moneybeats/services/waveform_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -157,6 +158,13 @@ void main() {
             'key': 'playback.volume',
             'value': '0.5',
           });
+          // A Phase 1 listening session: 45 s of a 3 min song, completed.
+          await db.insert('listening_sessions', {
+            'track_id': 'kept',
+            'started_at': DateTime.utc(2026, 5, 4, 10).millisecondsSinceEpoch,
+            'listened_ms': 45000,
+            'completed': 1,
+          });
         },
       ),
     );
@@ -178,12 +186,19 @@ void main() {
       'created_at': 1,
       'updated_at': 1,
     });
-    await upgraded.db.insert('listening_sessions', {
-      'track_id': 'kept',
-      'started_at': 1,
-      'listened_ms': 1000,
-      'media_ms': 850,
-    });
+    // Phase 1 listening activity is carried into the Phase 3 tables.
+    final sessions = await ListeningSessionRepository(upgraded).history();
+    final legacy = sessions.single;
+    expect(legacy.id, startsWith('legacy-'));
+    expect(legacy.trackTitle, 'Kept Song');
+    expect(legacy.elapsed, const Duration(seconds: 45));
+    expect(legacy.status, ListeningSessionStatus.completed);
+    expect(legacy.completionReason, CompletionReason.legacy);
+    final day = localDayOf(legacy.startedAt);
+    final daily = await ListeningSessionRepository(upgraded)
+        .dailyStats(day, day);
+    expect(daily.single.totalPlayback, const Duration(seconds: 45));
+    expect(daily.single.tracksCompleted, 1);
     expect(await upgraded.db.getVersion(), AppDatabase.schemaVersion);
     await upgraded.close();
   });
@@ -535,45 +550,6 @@ void main() {
       expect(calls, 1, reason: 'second app run reads the cache');
     });
   });
-
-  test(
-    'listening tracker records media time separately from real time',
-    () async {
-      final player = FakeAudioPlayerService();
-      final track = (await env.importer.importOne(_fixture('tone_440.mp3')))!;
-      var now = DateTime(2026, 6, 1, 12);
-      final tracker = ListeningTracker(
-        player: player,
-        tracks: env.tracks,
-        listening: env.listening,
-        clock: () => now,
-      )..start();
-
-      await player.playTracks([track]);
-      await settle();
-      // 4 s of real time at 1.5x covers 6 s of the song, in small steps.
-      for (var ms = 0; ms <= 6000; ms += 500) {
-        player.emitPosition(Duration(milliseconds: ms));
-        await settle();
-      }
-      player.emitPosition(const Duration(seconds: 40)); // a seek: not listening
-      await settle();
-      now = now.add(const Duration(seconds: 4));
-      await player.pause();
-      await settle();
-
-      expect(
-        await env.listening.totalListenedSince(DateTime(2026)),
-        const Duration(seconds: 4),
-      );
-      expect(
-        await env.listening.totalMediaSince(DateTime(2026)),
-        const Duration(seconds: 6),
-      );
-      await tracker.dispose();
-      await player.dispose();
-    },
-  );
 }
 
 class _CountingExtractor implements WaveformExtractor {

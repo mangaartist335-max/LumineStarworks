@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:moneybeats/repositories/app_database.dart';
-import 'package:moneybeats/repositories/listening_repository.dart';
+import 'package:moneybeats/repositories/listening_session_repository.dart';
 import 'package:moneybeats/repositories/playlist_repository.dart';
 import 'package:moneybeats/repositories/settings_repository.dart';
 import 'package:moneybeats/repositories/track_repository.dart';
@@ -20,7 +20,7 @@ class TestEnv {
   late final tracks = TrackRepository(database, storage);
   late final playlists = PlaylistRepository(database);
   late final settings = SettingsRepository(database);
-  late final listening = ListeningRepository(database);
+  late final listening = ListeningSessionRepository(database);
   late final importer = MusicImportService(tracks: tracks, storage: storage);
 
   /// [noIsolate] runs SQLite on the test isolate, which widget tests need

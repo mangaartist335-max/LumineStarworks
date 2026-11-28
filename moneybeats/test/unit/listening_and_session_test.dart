@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moneybeats/models/playback.dart';
 import 'package:moneybeats/repositories/settings_repository.dart';
 import 'package:moneybeats/services/import_service.dart';
-import 'package:moneybeats/services/listening_tracker.dart';
 import 'package:moneybeats/services/playback_session_keeper.dart';
 
 import '../helpers/fakes.dart';
@@ -37,54 +36,6 @@ void main() {
     }
     return ids;
   }
-
-  test(
-    'ListeningTracker counts plays and records only time actually played',
-    () async {
-      final ids = await importAll();
-      final tracks = await env.tracks.getAll();
-      var now = DateTime(2026, 6, 1, 12, 0, 0);
-      final tracker = ListeningTracker(
-        player: player,
-        tracks: env.tracks,
-        listening: env.listening,
-        clock: () => now,
-      )..start();
-
-      final ordered = [
-        for (final id in ids) tracks.firstWhere((t) => t.id == id),
-      ];
-      await player.playTracks(ordered); // status: playing + ready
-      await settle();
-
-      // Recently played / play count is recorded as soon as sound starts.
-      expect((await env.tracks.getById(ids[0]))!.playCount, 1);
-      expect((await env.tracks.getById(ids[0]))!.lastPlayedAt, now);
-
-      // 40 seconds of playback, then pause.
-      now = now.add(const Duration(seconds: 40));
-      await player.pause();
-      await settle();
-
-      // Paused time does not count.
-      now = now.add(const Duration(minutes: 5));
-      await player.play();
-      await settle();
-      now = now.add(const Duration(seconds: 20));
-
-      // Changing track closes the session for the first song.
-      await player.skipToNext();
-      await settle();
-
-      expect(
-        await env.listening.totalListenedSince(DateTime(2026, 6, 1)),
-        const Duration(seconds: 60),
-      );
-      expect((await env.tracks.getById(ids[1]))!.playCount, 1);
-
-      await tracker.dispose();
-    },
-  );
 
   test(
     'PlaybackSessionKeeper restores the queue, position and preferences',

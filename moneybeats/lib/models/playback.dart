@@ -191,6 +191,13 @@ enum PlaybackLifecycleType {
   seeked,
   trackCompleted,
   queueCompleted,
+
+  /// Another app or a call took the audio focus.
+  interrupted,
+
+  /// Headphones, Bluetooth or another output was connected or removed
+  /// (where the platform reports it).
+  outputChanged,
 }
 
 /// Something that happened to playback. [at] is real (wall-clock) time;

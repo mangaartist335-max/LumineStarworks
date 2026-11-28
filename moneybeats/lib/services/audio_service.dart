@@ -45,6 +45,9 @@ abstract class AudioPlayerService {
   /// speed change, seek, completion). Groundwork for verified listening.
   Stream<PlaybackLifecycleEvent> get lifecycleStream;
 
+  /// The current playback speed (1.0 = normal).
+  double get speed;
+
   Stream<PlaybackError> get errorStream;
   Stream<ResolvedDuration> get resolvedDurationStream;
 
@@ -315,10 +318,21 @@ class JustAudioPlayerService implements AudioPlayerService {
       );
 
     if (session != null) {
-      // Pause when headphones are unplugged.
-      _subscriptions.add(
-        session.becomingNoisyEventStream.listen((_) => pause()),
-      );
+      _subscriptions
+        // Pause when headphones are unplugged.
+        ..add(session.becomingNoisyEventStream.listen((_) => pause()))
+        // Calls and other apps taking the audio focus.
+        ..add(
+          session.interruptionEventStream.listen((event) {
+            if (event.begin) _emit(PlaybackLifecycleType.interrupted);
+          }),
+        )
+        // Headphones and Bluetooth devices coming and going.
+        ..add(
+          session.devicesChangedEventStream.listen((_) {
+            _emit(PlaybackLifecycleType.outputChanged);
+          }),
+        );
     }
   }
 
@@ -567,6 +581,9 @@ class JustAudioPlayerService implements AudioPlayerService {
 
   @override
   double get volume => _volume.value;
+
+  @override
+  double get speed => _player.speed;
   @override
   Stream<double> get volumeStream => _volume.stream;
 

@@ -55,6 +55,7 @@ class FakeAudioPlayerService implements AudioPlayerService {
   final _sessionIds = BehaviorSubject<int?>.seeded(null);
 
   /// Engine-level values set by the effects service.
+  @override
   double speed = 1.0;
   double pitch = 1.0;
   double effectsGain = 1.0;

@@ -4,7 +4,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// Which part of the data changed. Repositories broadcast these so state
 /// providers know when to reload.
-enum DataChange { tracks, playlists, presets }
+enum DataChange { tracks, playlists, presets, listening }
 
 /// Owns the SQLite connection, the schema and its migrations.
 class AppDatabase {
@@ -15,7 +15,9 @@ class AppDatabase {
 
   /// v1: library, playlists, listening sessions, settings (Phase 1).
   /// v2: audio presets, per-track presets, media time in listening sessions.
-  static const schemaVersion = 2;
+  /// v3: listening intelligence: sessions with coverage and status, events
+  ///     and daily statistics (Phase 3). Earlier sessions are carried over.
+  static const schemaVersion = 3;
 
   Stream<DataChange> get changes => _changes.stream;
 
@@ -38,6 +40,7 @@ class AppDatabase {
           final batch = db.batch();
           _createSchema(batch);
           _createV2(batch);
+          _upgradeToV3(batch);
           await batch.commit(noResult: true);
         },
         onUpgrade: (db, from, to) async {
@@ -49,6 +52,7 @@ class AppDatabase {
               'ALTER TABLE listening_sessions ADD COLUMN media_ms INTEGER NOT NULL DEFAULT 0',
             );
           }
+          if (from < 3) _upgradeToV3(batch);
           await batch.commit(noResult: true);
         },
       ),
@@ -150,6 +154,138 @@ class AppDatabase {
         assigned_at INTEGER NOT NULL
       )
     ''');
+  }
+
+  /// Phase 3: the listening intelligence tables. The Phase 1/2 sessions
+  /// table is renamed, its rows copied into the new shape (marked "legacy"),
+  /// then removed. Nothing about the library changes.
+  static void _upgradeToV3(Batch batch) {
+    batch
+      ..execute('DROP INDEX IF EXISTS idx_listening_started')
+      ..execute(
+        'ALTER TABLE listening_sessions RENAME TO listening_sessions_v2',
+      );
+
+    // One row per playback attempt of one track. Title/artist/album are
+    // copied in so history still reads well if the song is later removed.
+    batch.execute('''
+      CREATE TABLE listening_sessions (
+        session_id TEXT PRIMARY KEY,
+        track_id TEXT REFERENCES tracks(id) ON DELETE SET NULL,
+        track_title TEXT NOT NULL,
+        track_artist TEXT,
+        track_album TEXT,
+        started_at_utc INTEGER NOT NULL,
+        ended_at_utc INTEGER,
+        local_day TEXT NOT NULL,
+        local_hour INTEGER NOT NULL,
+        elapsed_playback_ms INTEGER NOT NULL DEFAULT 0,
+        media_duration_ms INTEGER NOT NULL DEFAULT 0,
+        media_content_played_ms INTEGER NOT NULL DEFAULT 0,
+        unique_content_played_ms INTEGER NOT NULL DEFAULT 0,
+        completion_percentage REAL NOT NULL DEFAULT 0,
+        session_status TEXT NOT NULL,
+        completion_reason TEXT,
+        playback_speed_summary TEXT,
+        coverage_intervals TEXT,
+        integrity_flags TEXT,
+        last_position_ms INTEGER NOT NULL DEFAULT 0,
+        reached_end INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        policy_version INTEGER NOT NULL
+      )
+    ''');
+    batch
+      ..execute(
+        'CREATE INDEX idx_sessions_day ON listening_sessions(local_day)',
+      )
+      ..execute(
+        'CREATE INDEX idx_sessions_track ON listening_sessions(track_id)',
+      )
+      ..execute(
+        'CREATE INDEX idx_sessions_started ON listening_sessions(started_at_utc)',
+      )
+      ..execute(
+        'CREATE INDEX idx_sessions_status ON listening_sessions(session_status)',
+      );
+
+    // Meaningful moments only (start, pause, seek, completion...), never
+    // every position update. Old events are pruned.
+    batch.execute('''
+      CREATE TABLE listening_events (
+        event_id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL
+          REFERENCES listening_sessions(session_id) ON DELETE CASCADE,
+        event_type TEXT NOT NULL,
+        timestamp_utc INTEGER NOT NULL,
+        elapsed_session_ms INTEGER NOT NULL,
+        media_position_ms INTEGER NOT NULL,
+        playback_speed REAL NOT NULL DEFAULT 1,
+        processing_state TEXT,
+        optional_metadata TEXT
+      )
+    ''');
+    batch
+      ..execute(
+        'CREATE INDEX idx_events_session ON listening_events(session_id)',
+      )
+      ..execute(
+        'CREATE INDEX idx_events_time ON listening_events(timestamp_utc)',
+      );
+
+    // Per-day totals for fast charts, rebuilt from the sessions of that day.
+    batch.execute('''
+      CREATE TABLE listening_daily_stats (
+        date TEXT PRIMARY KEY,
+        total_playback_ms INTEGER NOT NULL DEFAULT 0,
+        tracks_started INTEGER NOT NULL DEFAULT 0,
+        tracks_completed INTEGER NOT NULL DEFAULT 0,
+        unique_tracks_played INTEGER NOT NULL DEFAULT 0,
+        session_count INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // Carry the earlier sessions over. Their "unique" content is the best
+    // estimate the old data allows (forward progress, capped at the length).
+    batch.execute('''
+      INSERT INTO listening_sessions (
+        session_id, track_id, track_title, track_artist, track_album,
+        started_at_utc, ended_at_utc, local_day, local_hour,
+        elapsed_playback_ms, media_duration_ms, media_content_played_ms,
+        unique_content_played_ms, completion_percentage, session_status,
+        completion_reason, created_at, updated_at, policy_version
+      )
+      SELECT
+        'legacy-' || s.id, s.track_id, COALESCE(t.title, 'Unknown song'),
+        t.artist, t.album,
+        s.started_at, s.started_at + s.listened_ms,
+        strftime('%Y-%m-%d', s.started_at / 1000, 'unixepoch', 'localtime'),
+        CAST(strftime('%H', s.started_at / 1000, 'unixepoch', 'localtime')
+          AS INTEGER),
+        s.listened_ms, COALESCE(t.duration_ms, 0), s.media_ms,
+        CASE WHEN COALESCE(t.duration_ms, 0) > 0
+          THEN MIN(s.media_ms, t.duration_ms) ELSE s.media_ms END,
+        CASE WHEN COALESCE(t.duration_ms, 0) > 0
+          THEN MIN(100.0, 100.0 * s.media_ms / t.duration_ms) ELSE 0 END,
+        CASE WHEN s.completed = 1 THEN 'completed' ELSE 'finalized' END,
+        'legacy', s.started_at, s.started_at + s.listened_ms, 0
+      FROM listening_sessions_v2 s
+      LEFT JOIN tracks t ON t.id = s.track_id
+    ''');
+    batch
+      ..execute('DROP TABLE listening_sessions_v2')
+      ..execute('''
+        INSERT INTO listening_daily_stats (
+          date, total_playback_ms, tracks_started, tracks_completed,
+          unique_tracks_played, session_count
+        )
+        SELECT local_day, SUM(elapsed_playback_ms), COUNT(*),
+          SUM(CASE WHEN session_status = 'completed' THEN 1 ELSE 0 END),
+          COUNT(DISTINCT COALESCE(track_id, track_title)), COUNT(*)
+        FROM listening_sessions
+        GROUP BY local_day
+      ''');
   }
 
   Future<void> close() async {

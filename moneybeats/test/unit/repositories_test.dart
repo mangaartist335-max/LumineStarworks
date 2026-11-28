@@ -137,36 +137,6 @@ void main() {
     });
   });
 
-  test('listening sessions add up', () async {
-    final id = await importFixture('tagged_with_art.mp3');
-    await env.listening.recordSession(
-      trackId: id,
-      startedAt: DateTime(2026, 5, 1, 10),
-      listened: const Duration(seconds: 90),
-      completed: false,
-    );
-    await env.listening.recordSession(
-      trackId: id,
-      startedAt: DateTime(2026, 5, 2, 10),
-      listened: const Duration(seconds: 30),
-      completed: true,
-    );
-    await env.listening.recordSession(
-      trackId: id,
-      startedAt: DateTime(2026, 5, 2, 11),
-      listened: Duration.zero,
-      completed: false,
-    );
-    expect(
-      await env.listening.totalListenedSince(DateTime(2026, 5, 1)),
-      const Duration(seconds: 120),
-    );
-    expect(
-      await env.listening.totalListenedSince(DateTime(2026, 5, 2)),
-      const Duration(seconds: 30),
-    );
-  });
-
   test('the library survives closing and reopening the app', () async {
     // Use a real database file, like the app does.
     final dbPath = '${env.tempDir.path}/persist.db';
