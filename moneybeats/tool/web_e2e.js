@@ -287,6 +287,22 @@ async function playSong(page, title) {
   a = await playSong(page, 'Midnight Drive');
   check(a && !a.paused && a.time > 0.5, 'songs play after a reload', JSON.stringify(a));
 
+  // 5. Listening Activity: Midnight Drive (3 s) plays to its end and is
+  // recorded as a completed session.
+  await sleep(4500);
+  await tapText(page, /^Activity$/);
+  await sleep(2000);
+  texts = await screenTexts(page);
+  check(texts.some((t) => t.includes('Listening Activity')), 'the Activity tab opens');
+  check(texts.some((t) => t.includes("TODAY'S LISTENING")), 'today\'s listening is shown');
+  check(texts.some((t) => /^Songs completed: [1-9]/.test(t)), 'a completed song is counted', texts.find((t) => t.startsWith('Songs completed')));
+  await page.screenshot({ path: SHOTS + '/web_e2e_activity.png' });
+  await tapText(page, /^Listening history$/);
+  await sleep(1500);
+  texts = await screenTexts(page);
+  check(texts.some((t) => t.startsWith('Midnight Drive')) && texts.some((t) => t === 'Completed'), 'history lists the completed listen');
+  await page.screenshot({ path: SHOTS + '/web_e2e_history.png' });
+
   check(errors.length === 0, 'no page errors', errors.join(' | '));
   console.log(failures === 0 ? 'ALL WEB CHECKS PASSED' : `${failures} CHECK(S) FAILED`);
   console.log('Screenshots: ' + SHOTS);

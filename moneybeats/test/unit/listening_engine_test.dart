@@ -404,6 +404,20 @@ void main() {
       expect((await env.listening.history()).single.id, s.id);
     });
 
+    test('a crash right after pressing play leaves nothing behind', () async {
+      await start([a]);
+      await playFor(500); // saved as soon as it started, then the app died
+      await service.flush();
+      final crashed = service.state.current!.id;
+      expect(await env.listening.session(crashed), isNotNull);
+      final next = create();
+      await next.start();
+      await next.flush();
+      expect(await env.listening.session(crashed), isNull);
+      expect(await env.listening.history(), isEmpty);
+      await next.dispose();
+    });
+
     test('a brief skip is not recorded', () async {
       await start([a]);
       await playFor(1000);

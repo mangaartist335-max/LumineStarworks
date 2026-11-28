@@ -11,6 +11,11 @@ external services needed.
   background playback and the Wallet placeholder.
 - **Phase 2** adds the **Audio Studio**: live pitch, speed, a 10-band equaliser,
   bass boost, reverb, sound presets and a real waveform of every song.
+- **Phase 3** adds **Listening Activity**:
+  - precise listening sessions
+  - an Activity dashboard with streaks and statistics
+  - listening history
+  - the groundwork for future rewards (nothing is paid yet)
 - **On the web too:** the same app runs in the browser at **`/moneybeats`** on the
   website's Vercel deployment. Import your own MP3s and they stay in your browser.
 
@@ -134,15 +139,12 @@ updated and deleted**. Any preset can also be:
 Presets store an id, a name, every parameter, and created/modified dates in
 SQLite. Your current sound is remembered between launches.
 
-**Listening lifecycle (groundwork for rewards)**
+**Listening lifecycle**
 
 The audio engine reports *started, paused, resumed, stopped, track changed,
-speed changed, seeked, track completed* and *queue completed* events. The
-listening tracker stores **real elapsed time** and **media time** separately,
-so a song played at 1.5× for 4 minutes counts as 4 minutes listened and 6 minutes
-of the song. Queue reshuffles and removals don't count as a song finishing, and
-a repeat-one loop counts once. Nothing is turned into money; the Wallet still
-shows $0.00.
+speed changed, seeked, track completed, queue completed, interrupted* and
+*output changed* events. Phase 3's Listening Intelligence Engine builds on
+them (see below).
 
 ### What each platform supports
 
@@ -170,6 +172,181 @@ song loads, and BassBoost / EnvironmentalReverb are checked through a small
 Kotlin bridge (`AudioEffectsBridge.kt`) on the player's audio session.
 
 ---
+
+## Phase 3: Listening Activity
+
+MoneyBeats now keeps an accurate, private record of your listening and shows
+it on a new **Activity** tab. It's also the foundation a future rewards
+programme would build on. Nothing is paid, and the Wallet still shows $0.00
+everywhere.
+
+![Listening Activity on a phone](docs/screenshots/phone_activity.png)
+
+*From left to right: the Activity tab, the live session panel, Listening
+history and the Now Playing readout. This is real listening on the Linux
+build: the demo songs played for a few minutes, plus one listen carried over
+from Phase 2 (shown as "Earlier listen").*
+
+**The Activity tab**
+- **Periods:** Today, Last 7 days, Last 30 days, This year and All time (chips or
+  the calendar button).
+- **The headline:** the period's listening time with a chart (days, or months
+  for the year views; the current day glows) and a comparison line, such as
+  "32% above your daily average" or "12% below the 7 days before".
+- **Cards:** songs completed, listening streak, unique tracks and total listening.
+- **Totals:** today, 7 days, 30 days and all time, always visible.
+- **Highlights:** most played song, artist and album, the hours you listen most,
+  and your longest streak.
+- **Current listening session:** artwork, title, artist, position, how much of
+  the song has really been played, real playback time, and a status (Listening
+  active, Paused, Processing or Session completed). It updates live, and Now
+  Playing has a one-line version that opens this tab.
+- **Recently completed:** songs you listened to all the way through.
+- **Wallet card:** available balance $0.00, rewards coming soon.
+- **For new listeners:** a friendly empty state.
+
+Every figure is calculated from playback actually stored on the device.
+
+**Listening history** (the clock button):
+- search by song, artist or album
+- filter: All, Completed or Skipped
+- dates: Any time, Today, 7 days, 30 days or This year
+- sort by most recent or longest listening
+- tap an entry to play it, swipe it away to delete it, or clear everything
+- each entry shows when it was played, real playback time against the song's
+  length, the share of the song played, its status, and the speed if it
+  wasn't 1×
+
+**Navigation**
+- **Phones:** the bottom bar is Home, Library, Studio, Activity and Wallet.
+  Search opens from the search button on Home and Library.
+- **Wide windows:** the sidebar lists everything, Search included.
+
+### How listening is measured
+
+`ListeningActivityService` is attached to the app's single audio engine, so
+it keeps working on every screen, with the screen off, in the background and
+from lock-screen or headset controls. Each **playback attempt of a track** is
+one session:
+
+```
+created → active ⇄ paused / buffering / interrupted → completed | skipped | finalized
+```
+
+A session keeps two measurements apart:
+
+- **Real playback time.** This comes from a monotonic stopwatch, which wall-clock
+  changes can't move. It counts only while the engine is actually playing.
+  - Each step is credited at most the time the song actually advanced (divided by
+    the speed), plus 250 ms of timing slack. So waiting for audio to start, a
+    seek's loading time or a stall never counts.
+  - Paused, buffering, loading and interrupted time is excluded, and so is time
+    after the end and any gap over 5 s that the engine's position doesn't confirm.
+- **Song content.** This is which parts of the song the engine played, kept as
+  merged intervals:
+  - Seeking forward never counts the part you jumped over.
+  - Replaying a part adds to "content played" but not to "unique content".
+
+At **2× speed** a 4-minute song covers 4 minutes of content in about 2 minutes
+of real time, and both numbers are stored. Pitch, EQ, bass, reverb and presets
+never reset a session. Whether a speed qualifies for anything is left to a
+future campaign's rules.
+
+**Outcomes** (`PlaybackValidationService`, rules in `ListeningPolicy`, version 1):
+
+| Outcome | When |
+| --- | --- |
+| **Completed** | at least **90%** of the song's unique content was played (a provisional analytics default, configurable) |
+| **Skipped** | another song started before that, or the song reached its end after the listener jumped ahead |
+| **Finalized** | playback stopped (queue cleared, app closed), or the session was recovered after a crash |
+
+Reaching the end, meeting the threshold, and future reward eligibility are three
+different things. Sessions under 2 seconds with no content aren't stored.
+
+**Integrity notes.** These never affect your statistics; they're there for
+future reward checks.
+
+| Code | Meaning |
+| --- | --- |
+| `duplicate_completion_event` | the engine reported the same ending twice |
+| `repeated_finalization` | a second attempt to close the session (ignored) |
+| `position_discontinuity` | the position jumped without a seek being announced |
+| `seek_to_end` | the song ended after the listener jumped near the end |
+| `elapsed_mismatch` | more content than real time and speed allow |
+| `clock_adjusted` | the wall clock jumped by more than a minute |
+| `invalid_duration` | the song's length was missing or zero |
+| `observation_gap` | a quiet spell the engine's position didn't confirm |
+| `interrupted` | a call or another app took the audio |
+| `recovered` | closed from its last checkpoint after the app was stopped |
+
+**Duplicates, crashes and restarts**
+- Sessions and events have unique ids.
+- A finished session can't be finished again.
+- Each day's totals are rebuilt from that day's sessions, so a repeated event or
+  a deleted history entry never skews them.
+- Open sessions are saved at the start of playback, every 15 s of playing and on
+  pause.
+- After a crash or forced stop, the next launch closes any open session from its
+  last checkpoint, marks it `recovered`, and credits no unobserved time.
+
+**Background.** Tracking needs no extra background work of its own.
+- **Android and iOS:** `just_audio_background` keeps the player, and the app with
+  it, running during playback.
+- **Desktop:** the window keeps running.
+- In every case tracking listens to the same engine, so system media controls,
+  Bluetooth headsets and locked screens all count. MoneyBeats adds no wake locks
+  or timers.
+- Interruptions (calls) and output changes (headphones in or out, where the
+  platform reports them) are recorded as events.
+
+### Database (schema v3)
+
+| Table | What it holds |
+| --- | --- |
+| `listening_sessions` | **Identity and times:** `session_id`, `track_id` (+ title, artist and album copied in, so history survives removing a song), `started_at_utc`, `ended_at_utc`, `local_day`, `local_hour`.<br>**Measurements:** `elapsed_playback_ms`, `media_duration_ms`, `media_content_played_ms`, `unique_content_played_ms`, `completion_percentage`.<br>**Outcome:** `session_status`, `completion_reason`.<br>**Details:** `playback_speed_summary` (min/max/weighted average), `coverage_intervals`, `integrity_flags`, `last_position_ms`, `reached_end`, `created_at`, `updated_at`, `policy_version` |
+| `listening_events` | `event_id`, `session_id`, `event_type`, `timestamp_utc`, `elapsed_session_ms`, `media_position_ms`, `playback_speed`, `processing_state`, `optional_metadata`. Meaningful moments only; kept for 30 days, at most 20,000 |
+| `listening_daily_stats` | `date`, `total_playback_ms`, `tracks_started`, `tracks_completed`, `unique_tracks_played`, `session_count` |
+
+The tables have indexes on day, track, start time and status, and writes use
+transactions. The upgrade from v2 carries existing sessions over (marked
+`legacy`) and builds their daily totals; your music, playlists, settings and
+presets aren't touched. The SQL avoids `UPSERT`, because Android 7's SQLite
+doesn't have it.
+
+**Statistics rules**
+- **Streaks:** a day counts when it has at least 1 minute of listening. Today's
+  streak still counts before you've listened today.
+- **Favourite hours:** grouped by the hour each session started.
+- **"Today":** compared with the average of your listening days in the previous
+  30 days.
+- **7 and 30 days:** compared with the period before.
+
+### Privacy
+
+- Everything stays on the device. No MP3s, recordings, file paths, history or
+  identifiers are uploaded, and there are no ad or tracking SDKs.
+- **Activity › ⋮** explains what's measured, switches **Save listening history**
+  on or off, and **clears** all history and statistics. With history off, the
+  live session still shows, but nothing is stored; "Recently played" on Home
+  still updates.
+- It measures **playback, not attention**. It never uses the microphone, the
+  camera or biometrics.
+
+### Reward groundwork (inactive)
+
+- `Money` stores amounts as whole cents (no floating point).
+- `RewardCampaignReference` describes a future funded campaign:
+  - the reward, the budget and the eligible tracks
+  - required listening and completion
+  - speed limits and whether replays count
+  - daily limits, expiry and feedback requirements
+- `RewardEligibilityResult` carries the reason codes.
+- `LocalRewardEligibilityPolicy` can preview a campaign's rules, but it always
+  requires server authorisation and credits **$0.00**.
+- The Wallet shows **available**, **pending** and **lifetime paid**, all $0.00.
+- There are no bank connections, payouts or ledgers.
+- Real rewards need a trusted backend with confirmed funding, server-side
+  validation and payment infrastructure.
 
 ## The web version
 
@@ -214,7 +391,7 @@ npm install playwright                                  # once
 node moneybeats/tool/web_e2e.js http://localhost:3000/moneybeats
 ```
 
-The script runs 31 checks:
+The script runs 35 checks:
 - **Import:** imports seven files through the browser's file picker; a fake MP3 is
   rejected and a renamed copy is spotted as a duplicate. The library shows tags
   and artwork.
@@ -226,6 +403,8 @@ The script runs 31 checks:
   - Mute and Unmute reach the speakers
 - **Reload:** the page is reloaded to check the library, the Studio sound and
   playback all come back.
+- **Listening Activity:** a song played to its end counts as completed on the
+  Activity tab and appears in Listening history.
 
 ---
 
@@ -305,7 +484,7 @@ flutter run -d linux --dart-define=MONEYBEATS_SEED_DIR=/path/to/mp3s
 
 ```bash
 flutter analyze
-flutter test                     # 110 unit and widget tests
+flutter test                     # 142 unit and widget tests
 ```
 
 The unit tests use real MP3 fixtures (`test/fixtures`) with ID3 tags and embedded
@@ -333,6 +512,21 @@ UI with a fake audio engine. The Phase 2 tests cover:
 - **Listening:** media time vs real time.
 - **Studio screen:** presets, compare, restore, the fine buttons, and the notes for
   unsupported effects.
+- **Listening (Phase 3):**
+  - **Basics:** coverage merging, progress vs seek vs loop vs gap, and clock-change
+    detection.
+  - **Sessions with a controlled clock:** full listens, pauses excluded, seeking
+    forward, replayed sections, 2× speed, repeat-one loops, automatic queue
+    moves, duplicate completion events, double finalization, unverified gaps,
+    wall-clock changes, interruptions, crash recovery from the last checkpoint,
+    brief skips, history off, clearing history and deleting one entry.
+  - **Statistics:** totals, top lists, hours, streaks, comparisons and the year
+    chart.
+  - **Rewards:** campaign rules, and that a local preview never credits money.
+  - **Database:** the **v1 → v3 upgrade** carrying a Phase 1 listen over.
+- **Activity screens:** the empty state, real statistics, period switching,
+  history search, filters, play, swipe-delete, the live session panel and the
+  privacy switch.
 - **The web storage path:** importing into browser-style storage, run on the VM with an
   in-memory store. Tags read from memory match the disk version, temporary copies are
   cleaned up, and waveforms and deletions go through the same store.
@@ -345,6 +539,10 @@ UI with a fake audio engine. The Phase 2 tests cover:
   end of queue followed by a restart.
 - Every lifecycle event.
 - A full app flow from the Library to Now Playing.
+
+`integration_test/listening_test.dart` measures listening on the real engine with
+a real stopwatch: a full listen, 2× speed, seeking forward, a pause, and repeat
+one.
 
 `integration_test/studio_audio_test.dart` records what the app **actually plays**
 and measures it with a Goertzel filter (Linux, through a PulseAudio null sink and
@@ -391,7 +589,7 @@ moneybeats/
 │   ├── models/                  Track, Playlist, Album, Artist, playback state and lifecycle,
 │   │                            LibraryQuery, audio_effects.dart (settings, presets, capabilities)
 │   ├── repositories/            SQLite (AppDatabase) and the track, playlist, settings,
-│   │                            listening and audio preset repositories
+│   │                            listening session and audio preset repositories
 │   ├── services/
 │   │   ├── audio_service.dart            The single audio engine (interface + just_audio implementation)
 │   │   ├── audio_effects_service.dart    The Studio's source of truth: settings, presets, A/B, engine sync
@@ -401,7 +599,9 @@ moneybeats/
 │   │   ├── waveform_service.dart         Real waveforms (PCM or MP3 frame loudness), cached
 │   │   ├── import_service.dart           File picker, tag/artwork extraction, importing
 │   │   ├── storage_service.dart          App-managed music, artwork, waveform and database folders
-│   │   ├── listening_tracker.dart        Records real listening time and media time
+│   │   ├── listening/                    ListeningActivityService (the engine), validation,
+│   │   │                                 coverage map, statistics
+│   │   ├── rewards/                      Reward eligibility (a preview that never pays)
 │   │   └── playback_session_keeper.dart  Saves and restores the queue and settings
 │   ├── features/
 │   │   ├── home/                Home screen
@@ -410,6 +610,7 @@ moneybeats/
 │   │   ├── player/              Now Playing, mini player, desktop player bar, controls,
 │   │   │                        queue, playback state and coordinator
 │   │   ├── studio/              Audio Studio screen, controls, presets and providers
+│   │   ├── activity/            Listening Activity dashboard, history, privacy sheet
 │   │   └── wallet/              Wallet screen
 │   └── widgets/                 Shared widgets: app shell, artwork, track rows, waveform, logo
 ├── packages/just_audio_media_kit/  Vendored desktop backend (adds setAudioFilters)
@@ -504,7 +705,24 @@ moneybeats/
 **Checked in the development environment:**
 
 - `flutter analyze`: no issues
-- `flutter test`: **110** unit and widget tests passing
+- `flutter test`: **142** unit and widget tests passing
+- `integration_test/listening_test.dart`: passing on Linux with the real engine
+  (libmpv) and a real stopwatch, five runs in a row:
+
+| Real-engine listening check | Real playback time | Unique song content | Result |
+| --- | --- | --- | --- |
+| Full listen, 6.05 s tone | 6.00 s | 6.05 s (100%) | completed |
+| 2× speed | 2.99–3.05 s | 6.05 s (100%) | completed |
+| 1 s, then seek to 5 s | 2.01–2.11 s | 2.01–2.12 s | skipped (ended below threshold) |
+| 1.5 s, pause 2 s, 1.5 s | 2.92–3.05 s | about 3 s | skipped; the pause isn't counted |
+| Repeat one for 8 s | — | — | two sessions: 100% completed, then about 33% |
+
+  This test found and fixed four real-engine issues:
+  - startup time counted as listening
+  - position jitter treated as seeks
+  - the song's last moment not credited
+  - loops that libmpv reports late
+
 - `integration_test/playback_test.dart`: passing on the **Linux desktop** with the real
   engine and real imported MP3s, five runs in a row. It covers every Phase 1
   control and every lifecycle event.
@@ -524,7 +742,7 @@ moneybeats/
 | Compare original with pitch +5 kept | 440.0 Hz | 440 Hz |
 | Big EQ boost, peak level | under full scale (test requires < 99%) | no clipping |
 
-- **Web:** `tool/web_e2e.js` passes all 31 checks in Chromium, both against a
+- **Web:** `tool/web_e2e.js` passes all 35 checks in Chromium, both against a
   local server and against the website's own production build (`next build`,
   `next start`):
 
@@ -537,6 +755,7 @@ moneybeats/
 | Reverb in the gaps between beeps | −120 dB dry, −34 dB wet |
 | Mute from Now Playing | −8.8 dB → silence, back again on Unmute |
 | After a reload | library, Studio sound and playback all restored |
+| Listening Activity | a song played to the end counted as completed and listed in history |
 
 - **Android:** release APKs build with the Kotlin effects bridge and the
   `MODIFY_AUDIO_SETTINGS` permission.
@@ -603,6 +822,18 @@ was available in this environment):
 - Large libraries are fine: browsers give a site a big share of free disk space,
   and MoneyBeats asks for its storage to be kept.
 
+**Listening tracking**
+- Tested on the real engine on Linux (libmpv) and in unit and widget tests.
+- Still needs real-device testing:
+  - Android background playback with the screen off and locked
+  - Bluetooth and headset controls, and phone calls (interruptions)
+  - iOS background audio
+  - Windows
+- **Web:** the same engine runs in the browser, with history in IndexedDB.
+  Browsers may pause audio in background tabs on some phones.
+- Audio output changes are recorded where `audio_session` reports them (Android
+  and iOS).
+
 **Linux (development target)**
 - Needs `libgtk-3-dev` and `libmpv-dev`.
 - For fully offline builds, set `MONEYBEATS_OFFLINE_BUILD=1` to skip media_kit's
@@ -665,5 +896,12 @@ Swap in a new source file and re-run the script to rebrand everything at once.
   - Bring pitch shifting to the web version with an AudioWorklet time-stretcher.
   - Bring pitch, EQ, bass and reverb to iOS with an AVAudioEngine-based player
     (for example `flutter_soloud`, or a small native AVAudioUnitTimePitch / EQ / reverb chain).
-- **Phase 3, Rewards:** turn verified listening activity (real and media time are
-  already recorded) into a real balance, with clear rules and withdrawals
+- **Next for Listening Activity:**
+  - Confirm background tracking on Android and iOS devices: screen off, lock
+    screen, Bluetooth, calls.
+  - Add optional consent controls before any commercial research.
+- **Rewards (when funded):**
+  - a trusted backend for campaigns
+  - server-side validation of listening sessions (the integrity notes and
+    `RewardEligibilityPolicy` are ready for it)
+  - a proper ledger and payouts, with clear rules

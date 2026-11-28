@@ -170,6 +170,14 @@ class ListeningActivityService {
   /// checkpoint observed. Unobserved time is never credited.
   Future<void> _recoverOpenSessions() async {
     for (final open in await _sessions.openSessions()) {
+      final tooShort =
+          open.elapsed < policy.minimumRecordedPlayback &&
+          open.uniqueContentPlayed < policy.minimumRecordedPlayback;
+      if (tooShort) {
+        // Nothing meaningful was observed before the app stopped.
+        await _sessions.deleteSession(open.id);
+        continue;
+      }
       final recovered = open.copyWith(
         integrityFlags: {...open.integrityFlags, IntegrityFlag.recovered},
       );
