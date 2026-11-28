@@ -152,6 +152,15 @@ def main():
         path("windows", "runner", "resources", "app_icon.ico"),
         sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
+    # Web app icons and favicon (the web build served on Vercel).
+    for px in (192, 512):
+        compose(px, logo, 0.78, rounded=True).save(
+            path("web", "icons", f"Icon-{px}.png"), optimize=True)
+        # Maskable icons keep the logo inside the central 80% safe zone.
+        compose(px, logo, 0.6).save(
+            path("web", "icons", f"Icon-maskable-{px}.png"), optimize=True)
+    compose(64, logo, 0.82, rounded=True).save(path("web", "favicon.png"), optimize=True)
+
     print("All icons written.")
 
 

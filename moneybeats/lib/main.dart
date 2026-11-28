@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart'
@@ -16,6 +17,8 @@ import 'package:moneybeats/core/utilities/platform_capabilities.dart';
 import 'package:moneybeats/features/library/import_controller.dart';
 import 'package:moneybeats/features/library/library_providers.dart';
 import 'package:moneybeats/features/player/playback_coordinator.dart';
+import 'package:moneybeats/platform/media_store.dart';
+import 'package:moneybeats/platform/platform_audio.dart';
 import 'package:moneybeats/repositories/app_database.dart';
 import 'package:moneybeats/services/android_audio_processor.dart';
 import 'package:moneybeats/services/audio_service.dart';
@@ -43,23 +46,40 @@ Future<void> main() async {
 
   final storage = await StorageService.open();
   if (PlatformCapabilities.usesSqfliteFfi) sqfliteFfiInit();
-  final factory = PlatformCapabilities.usesSqfliteFfi
-      ? databaseFactoryFfi
-      : databaseFactory;
+  final DatabaseFactory factory;
+  if (kIsWeb) {
+    // SQLite in WebAssembly, saved in the browser's own storage.
+    factory = await openWebDatabaseFactory();
+  } else {
+    factory = PlatformCapabilities.usesSqfliteFfi
+        ? databaseFactoryFfi
+        : databaseFactory;
+  }
   final database = await AppDatabase.open(factory, storage.databasePath);
 
   // Android's equaliser must be part of the player's audio pipeline.
-  final equalizer = Platform.isAndroid ? AndroidEqualizer() : null;
+  final equalizer = PlatformCapabilities.supportsEqualizer
+      ? AndroidEqualizer()
+      : null;
+  // On the web, Studio effects (and the volume) run in a Web Audio graph.
+  final browserProcessor = kIsWeb ? createBrowserAudioProcessor() : null;
   final audio = JustAudioPlayerService(
     session: session,
     audioPipeline: equalizer == null
         ? null
         : AudioPipeline(androidAudioEffects: [equalizer]),
+    // On the web, songs live in browser storage and play from blob URLs.
+    playableUri: kIsWeb ? storage.files.playableUri : null,
+    outputVolume: browserProcessor == null
+        ? null
+        : (volume) => browserOutputVolume(browserProcessor, volume),
   );
 
   // Audio Studio processing for this platform.
   final PlatformAudioProcessor processor;
-  if (equalizer != null) {
+  if (browserProcessor != null) {
+    processor = browserProcessor;
+  } else if (equalizer != null) {
     processor = AndroidAudioProcessor(
       equalizer: equalizer,
       audioSessionIds: audio.audioSessionIdStream,
@@ -100,7 +120,7 @@ Future<void> main() async {
     ),
   );
 
-  if (AppConstants.seedDirectory.isNotEmpty) {
+  if (!kIsWeb && AppConstants.seedDirectory.isNotEmpty) {
     unawaited(_seedLibrary(container, AppConstants.seedDirectory));
   }
 }

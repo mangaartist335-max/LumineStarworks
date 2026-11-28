@@ -17,7 +17,10 @@ Future<void> startImport(BuildContext context, WidgetRef ref) async {
     messenger?.showSnackBar(
       SnackBar(
         content: Text(result.summary),
-        duration: const Duration(seconds: 4),
+        // A "Details" button would otherwise keep the bar open until it's
+        // dismissed, covering the screen below it.
+        persist: false,
+        duration: Duration(seconds: result.failures.isEmpty ? 4 : 7),
         action: result.failures.isEmpty || !context.mounted
             ? null
             : SnackBarAction(

@@ -168,7 +168,10 @@ class JustAudioPlayerService implements AudioPlayerService {
     Random? random,
     bool? nativeShuffle,
     AudioPipeline? audioPipeline,
+    Future<Uri> Function(String path)? playableUri,
+    this._outputVolume,
   }) : _random = random ?? Random(),
+       _resolveUri = playableUri,
        _nativeShuffle =
            nativeShuffle ?? !PlatformCapabilities.usesMediaKitBackend {
     _shuffleOrder = QueueShuffleOrder(
@@ -186,6 +189,26 @@ class JustAudioPlayerService implements AudioPlayerService {
   }
 
   late final AudioPlayer _player;
+
+  /// Where songs aren't plain files (the web build keeps them in browser
+  /// storage), this turns a stored path into a URI the player can open.
+  final Future<Uri> Function(String path)? _resolveUri;
+  final _resolvedUris = <String, Uri>{};
+
+  /// Where effects run after the player (Web Audio), volume is applied in
+  /// that graph instead: the browser ignores the element's own volume once
+  /// its sound is routed through Web Audio. Returns false to fall back.
+  final bool Function(double volume)? _outputVolume;
+
+  Future<void> _applyVolume() async {
+    final volume = _userVolume * _effectsGain;
+    if (_outputVolume?.call(volume) ?? false) {
+      await _player.setVolume(1.0);
+    } else {
+      await _player.setVolume(volume);
+    }
+  }
+
   late final QueueShuffleOrder _shuffleOrder;
   final Random _random;
 
@@ -450,25 +473,39 @@ class JustAudioPlayerService implements AudioPlayerService {
   }
 
   AudioSource _sourceFor(Track track) {
-    return AudioSource.file(
-      track.filePath,
-      tag: MediaItem(
-        id: track.id,
-        title: track.title,
-        artist: track.displayArtist,
-        album: track.displayAlbum,
-        duration: track.duration > Duration.zero ? track.duration : null,
-        artUri: track.artworkPath == null ? null : Uri.file(track.artworkPath!),
-      ),
+    final tag = MediaItem(
+      id: track.id,
+      title: track.title,
+      artist: track.displayArtist,
+      album: track.displayAlbum,
+      duration: track.duration > Duration.zero ? track.duration : null,
+      artUri: track.artworkPath == null || _resolveUri != null
+          ? null
+          : Uri.file(track.artworkPath!),
     );
+    final uri = _resolvedUris[track.filePath];
+    if (uri != null) return AudioSource.uri(uri, tag: tag);
+    return AudioSource.file(track.filePath, tag: tag);
+  }
+
+  Future<bool> _isAvailable(Track track) async {
+    final resolve = _resolveUri;
+    if (resolve == null) return File(track.filePath).existsSync();
+    if (_resolvedUris.containsKey(track.filePath)) return true;
+    try {
+      _resolvedUris[track.filePath] = await resolve(track.filePath);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Drops tracks whose files have gone missing and reports them.
-  List<Track> _playable(List<Track> tracks) {
+  Future<List<Track>> _playable(List<Track> tracks) async {
     final playable = <Track>[];
     var missing = 0;
     for (final track in tracks) {
-      if (File(track.filePath).existsSync()) {
+      if (await _isAvailable(track)) {
         playable.add(track);
         _tracksById[track.id] = track;
       } else {
@@ -557,7 +594,7 @@ class JustAudioPlayerService implements AudioPlayerService {
         ? 0
         : startIndex.clamp(0, tracks.length - 1).toInt();
     final startTrackId = tracks.isEmpty ? null : tracks[requested].id;
-    final playable = _playable(tracks);
+    final playable = await _playable(tracks);
     if (playable.isEmpty) return;
     var start = playable.indexWhere((t) => t.id == startTrackId);
     if (start < 0) start = 0;
@@ -645,7 +682,7 @@ class JustAudioPlayerService implements AudioPlayerService {
     final requestedId = tracks.isEmpty
         ? null
         : tracks[startIndex.clamp(0, tracks.length - 1)].id;
-    final playable = _playable(tracks);
+    final playable = await _playable(tracks);
     if (playable.isEmpty) return;
     var start = playable.indexWhere((t) => t.id == requestedId);
     if (start < 0) {
@@ -809,20 +846,20 @@ class JustAudioPlayerService implements AudioPlayerService {
   Future<void> setVolume(double volume) => _guard(() async {
     _userVolume = volume.clamp(0.0, 1.0);
     _volume.add(_userVolume);
-    await _player.setVolume(_userVolume * _effectsGain);
+    await _applyVolume();
   });
 
   @override
   Future<void> setEffectsGain(double gain) => _guard(() async {
     _effectsGain = gain.clamp(0.0, 1.0);
-    await _player.setVolume(_userVolume * _effectsGain);
+    await _applyVolume();
   });
 
   // --------------------------------------------------------- queue editing
 
   @override
   Future<void> addToQueue(List<Track> tracks) => _guard(() async {
-    final playable = _playable(tracks);
+    final playable = await _playable(tracks);
     if (playable.isEmpty) return;
     if (_queue.value.isEmpty) {
       await loadQueue(playable);
@@ -834,7 +871,7 @@ class JustAudioPlayerService implements AudioPlayerService {
 
   @override
   Future<void> playNext(List<Track> tracks) => _guard(() async {
-    final playable = _playable(tracks);
+    final playable = await _playable(tracks);
     if (playable.isEmpty) return;
     final current = _player.currentIndex;
     if (_queue.value.isEmpty || current == null) {
@@ -885,7 +922,8 @@ class JustAudioPlayerService implements AudioPlayerService {
     for (final index in indices.reversed) {
       await removeFromQueue(index);
     }
-    _tracksById.remove(trackId);
+    final removed = _tracksById.remove(trackId);
+    if (removed != null) _resolvedUris.remove(removed.filePath);
   }
 
   @override

@@ -2,7 +2,7 @@
 
 <p align="center"><img src="assets/brand/moneybeats_logo.png" width="360" alt="MoneyBeats logo"></p>
 
-A premium offline music player for Android, iOS and Windows, built with Flutter.
+A premium offline music player for Android, iOS, Windows and the web, built with Flutter.
 MoneyBeats will one day reward you for the music you listen to. Right now it's
 a fast, beautiful player for your own MP3s, with no internet, accounts or
 external services needed.
@@ -11,6 +11,8 @@ external services needed.
   background playback and the Wallet placeholder.
 - **Phase 2** adds the **Audio Studio**: live pitch, speed, a 10-band equaliser,
   bass boost, reverb, sound presets and a real waveform of every song.
+- **On the web too:** the same app runs in the browser at **`/moneybeats`** on the
+  website's Vercel deployment. Import your own MP3s and they stay in your browser.
 
 | Phone: Home | Phone: Now Playing | Phone: Wallet and Library |
 | --- | --- | --- |
@@ -28,6 +30,10 @@ bass, reverb and the equaliser.
 *Screenshots are from the real app running on the Linux desktop build with
 imported demo MP3s. The Studio footer names the engine in use, here libmpv's
 audio filters.*
+
+**In the browser** (Chromium, MP3s imported through the browser's file picker):
+
+![MoneyBeats in a browser: library, Studio and equaliser](docs/screenshots/web_browser.png)
 
 ---
 
@@ -144,16 +150,16 @@ The Studio only shows a control as working when the engine underneath can
 actually do it. Anything else shows a short note saying it isn't available on
 that device.
 
-| Feature | Android | Windows / Linux | iOS |
-| --- | --- | --- | --- |
-| Engine | ExoPlayer + `android.media.audiofx` | libmpv audio filters (FFmpeg) | AVPlayer |
-| Speed | ✅ | ✅ | ✅ |
-| Pitch (independent of speed) | ✅ ExoPlayer | ✅ resample + time-stretch | ➖ not yet |
-| Equaliser | ✅ device bands (often 5), mapped from the 10-band curve | ✅ all 10 bands | ➖ not yet |
-| Bass boost | ✅ native BassBoost, or a low shelf on the EQ | ✅ shelf filter | ➖ not yet |
-| Reverb | ⚠️ EnvironmentalReverb, if the device has it (see below) | ✅ multi-tap echo network | ➖ not yet |
-| Headroom / limiter | ✅ volume headroom | ✅ headroom + `alimiter` | n/a |
-| Waveform | PCM peaks (`just_waveform`) | MP3 frame loudness, analysed in Dart | PCM peaks (`just_waveform`) |
+| Feature | Android | Windows / Linux | Web | iOS |
+| --- | --- | --- | --- | --- |
+| Engine | ExoPlayer + `android.media.audiofx` | libmpv audio filters (FFmpeg) | Web Audio | AVPlayer |
+| Speed | ✅ | ✅ | ✅ (pitch kept) | ✅ |
+| Pitch (independent of speed) | ✅ ExoPlayer | ✅ resample + time-stretch | ➖ not yet | ➖ not yet |
+| Equaliser | ✅ device bands (often 5), mapped from the 10-band curve | ✅ all 10 bands | ✅ all 10 bands | ➖ not yet |
+| Bass boost | ✅ native BassBoost, or a low shelf on the EQ | ✅ shelf filter | ✅ shelf filter | ➖ not yet |
+| Reverb | ⚠️ EnvironmentalReverb, if the device has it (see below) | ✅ multi-tap echo network | ✅ convolution reverb | ➖ not yet |
+| Headroom / limiter | ✅ volume headroom | ✅ headroom + `alimiter` | ✅ headroom + compressor-limiter | n/a |
+| Waveform | PCM peaks (`just_waveform`) | MP3 frame loudness, analysed in Dart | MP3 frame loudness, analysed in Dart | PCM peaks (`just_waveform`) |
 
 - ✅ = implemented and enabled when the device reports support.
 - ⚠️ = implemented, waiting for a real phone to confirm it.
@@ -162,6 +168,64 @@ that device.
 Android reports its capabilities at runtime: the equaliser bands appear once a
 song loads, and BassBoost / EnvironmentalReverb are checked through a small
 Kotlin bridge (`AudioEffectsBridge.kt`) on the player's audio session.
+
+---
+
+## The web version
+
+The whole app also runs in the browser, published with the website on Vercel at
+**`/moneybeats`**. It's handy for trying MoneyBeats on any computer without
+installing anything.
+
+- **Your music stays in your browser.** Imported MP3s, artwork, waveforms and the
+  library database are kept in the browser's own storage (IndexedDB) on your
+  device. Nothing is uploaded, and there's still no account or server involved.
+  MoneyBeats asks the browser to keep that storage, so the library survives
+  restarts. Clearing the site's data in the browser removes it.
+- **Same app, same code.** The library, import (several files at once, tags,
+  artwork, duplicate and fake-file checks), player, queue, playlists, Studio
+  presets and Wallet are the regular Flutter app. Only the storage, database and
+  audio layers have web versions:
+  - songs play from blob URLs
+  - the database is SQLite compiled to WebAssembly ([sql.js](https://sql.js.org),
+    MIT licence), saved in IndexedDB
+  - Studio effects run in a Web Audio graph
+- **What's different on the web:**
+  - Pitch shifting isn't available in the browser yet, and the Studio says so.
+  - There are no lock-screen controls.
+  - The first visit needs the internet to load the app.
+
+**Publishing a new web build** (after changing the app):
+
+```bash
+cd moneybeats
+./tool/publish_web.sh      # builds for /moneybeats and copies it into ../public/moneybeats
+```
+
+Commit `public/moneybeats` and push. Vercel serves it with the website. Two
+small settings in the website make that work: a rewrite in `next.config.ts`
+(`/moneybeats` → `/moneybeats/index.html`) and an exclusion in `proxy.ts`, so the
+website's sign-in check doesn't run for MoneyBeats files.
+
+**Testing it in a real browser:**
+
+```bash
+npm install playwright                                  # once
+node moneybeats/tool/web_e2e.js http://localhost:3000/moneybeats
+```
+
+The script runs 31 checks:
+- **Import:** imports seven files through the browser's file picker; a fake MP3 is
+  rejected and a renamed copy is spotted as a duplicate. The library shows tags
+  and artwork.
+- **Playback:** songs play from browser storage.
+- **Studio, measured on the real audio output:**
+  - Bass Boosted lifts bass against treble
+  - Nightcore speeds up without changing pitch
+  - reverb fills the gaps between beeps
+  - Mute and Unmute reach the speakers
+- **Reload:** the page is reloaded to check the library, the Studio sound and
+  playback all come back.
 
 ---
 
@@ -182,6 +246,7 @@ Kotlin bridge (`AudioEffectsBridge.kt`) on the player's audio session.
 | File import | `file_picker` | 13.4 |
 | Tags and artwork | `audio_metadata_reader` (pure Dart) | 1.8 |
 | Storage | `sqflite` (mobile), `sqflite_common_ffi` (desktop) | 2.4 |
+| Web storage and database | IndexedDB (`package:web`) and sql.js (SQLite in WebAssembly) through sqflite's own interface | 1.1 / 1.13 |
 
 No Spotify or SoundCloud APIs, no network calls, no sign-in.
 
@@ -240,7 +305,7 @@ flutter run -d linux --dart-define=MONEYBEATS_SEED_DIR=/path/to/mp3s
 
 ```bash
 flutter analyze
-flutter test                     # 103 unit and widget tests
+flutter test                     # 110 unit and widget tests
 ```
 
 The unit tests use real MP3 fixtures (`test/fixtures`) with ID3 tags and embedded
@@ -268,6 +333,9 @@ UI with a fake audio engine. The Phase 2 tests cover:
 - **Listening:** media time vs real time.
 - **Studio screen:** presets, compare, restore, the fine buttons, and the notes for
   unsupported effects.
+- **The web storage path:** importing into browser-style storage, run on the VM with an
+  in-memory store. Tags read from memory match the disk version, temporary copies are
+  cleaned up, and waveforms and deletions go through the same store.
 
 **On-device integration tests** run the real audio engine with real imported files.
 
@@ -318,6 +386,8 @@ moneybeats/
 │   │   ├── utilities/           Formatters, PlatformCapabilities
 │   │   ├── navigation.dart      Tabs, per-tab navigators, navigation helpers
 │   │   └── providers.dart       Root providers: database, storage, audio, effects, repositories
+│   ├── platform/                Where bytes live: files on phones and desktops, IndexedDB in
+│   │                            browsers (MediaStore), the web database (sql.js) and Web Audio
 │   ├── models/                  Track, Playlist, Album, Artist, playback state and lifecycle,
 │   │                            LibraryQuery, audio_effects.dart (settings, presets, capabilities)
 │   ├── repositories/            SQLite (AppDatabase) and the track, playlist, settings,
@@ -343,6 +413,8 @@ moneybeats/
 │   │   └── wallet/              Wallet screen
 │   └── widgets/                 Shared widgets: app shell, artwork, track rows, waveform, logo
 ├── packages/just_audio_media_kit/  Vendored desktop backend (adds setAudioFilters)
+├── web/                         The web shell (index.html, icons, sql.js)
+├── tool/                        publish_web.sh (build for Vercel) and web_e2e.js (browser test)
 ├── test/                        Unit and widget tests (+ MP3 fixtures)
 ├── integration_test/            On-device tests with the real audio engine
 ├── branding/                    Logo source and icon generator
@@ -432,7 +504,7 @@ moneybeats/
 **Checked in the development environment:**
 
 - `flutter analyze`: no issues
-- `flutter test`: **103** unit and widget tests passing
+- `flutter test`: **110** unit and widget tests passing
 - `integration_test/playback_test.dart`: passing on the **Linux desktop** with the real
   engine and real imported MP3s, five runs in a row. It covers every Phase 1
   control and every lifecycle event.
@@ -451,6 +523,20 @@ moneybeats/
 | Reverb fills the gaps between beeps | −17 dB wet vs −111 dB dry | audible tail |
 | Compare original with pitch +5 kept | 440.0 Hz | 440 Hz |
 | Big EQ boost, peak level | under full scale (test requires < 99%) | no clipping |
+
+- **Web:** `tool/web_e2e.js` passes all 31 checks in Chromium, both against a
+  local server and against the website's own production build (`next build`,
+  `next start`):
+
+| Check | Measured |
+| --- | --- |
+| Import | 7 files picked: 6 added, the renamed copy spotted as a duplicate, the fake MP3 rejected |
+| Playback | from browser storage (blob URL) |
+| Bass Boosted | +20.3 dB bass vs treble, peak well under full scale |
+| Nightcore speed | 1.25×, still 441 Hz |
+| Reverb in the gaps between beeps | −120 dB dry, −34 dB wet |
+| Mute from Now Playing | −8.8 dB → silence, back again on Unmute |
+| After a reload | library, Studio sound and playback all restored |
 
 - **Android:** release APKs build with the Kotlin effects bridge and the
   `MODIFY_AUDIO_SETTINGS` permission.
@@ -508,6 +594,14 @@ was available in this environment):
 - SQLite is bundled automatically by the `sqlite3` package's build hook.
 - Windows media overlay controls (SMTC) are not wired up yet; playback continues
   while the window is minimised, and media keys work while it is focused.
+
+**Web**
+- Tested in Chromium. Firefox and Safari support everything the app uses
+  (IndexedDB, WebAssembly, Web Audio) but haven't been run yet.
+- Browsers keep the library per site and per browser profile. A private window
+  starts empty and forgets everything when it closes.
+- Large libraries are fine: browsers give a site a big share of free disk space,
+  and MoneyBeats asks for its storage to be kept.
 
 **Linux (development target)**
 - Needs `libgtk-3-dev` and `libmpv-dev`.
@@ -568,6 +662,7 @@ Swap in a new source file and re-run the script to rebrand everything at once.
   - If reverb is quiet on a phone, attach EnvironmentalReverb as an auxiliary effect
     through ExoPlayer.
   - Run the desktop build on Windows.
+  - Bring pitch shifting to the web version with an AudioWorklet time-stretcher.
   - Bring pitch, EQ, bass and reverb to iOS with an AVAudioEngine-based player
     (for example `flutter_soloud`, or a small native AVAudioUnitTimePitch / EQ / reverb chain).
 - **Phase 3, Rewards:** turn verified listening activity (real and media time are

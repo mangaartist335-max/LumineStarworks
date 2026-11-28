@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_waveform/just_waveform.dart';
 import 'package:moneybeats/core/constants/app_constants.dart';
 import 'package:moneybeats/models/audio_effects.dart';
+import 'package:moneybeats/platform/media_store.dart';
 import 'package:moneybeats/services/storage_service.dart';
 
 /// Normalised waveform bars (0-1) for one song.
@@ -101,12 +102,20 @@ class Mp3EnvelopeExtractor implements WaveformExtractor {
 
   @override
   Future<List<double>?> extract(String audioPath, {required int buckets}) {
-    return Isolate.run(() {
-      final bytes = File(audioPath).readAsBytesSync();
-      final levels = Mp3Envelope.granuleLevels(bytes);
-      if (levels.isEmpty) return null;
-      return WaveformMath.normalise(WaveformMath.bucketMax(levels, buckets));
-    });
+    if (kIsWeb) {
+      // Browsers have no Dart isolates; frame headers are quick to scan.
+      return readStoredBytes(audioPath)
+          .then((bytes) => fromBytes(bytes, buckets: buckets));
+    }
+    return Isolate.run(
+      () => fromBytes(File(audioPath).readAsBytesSync(), buckets: buckets),
+    );
+  }
+
+  static List<double>? fromBytes(Uint8List bytes, {required int buckets}) {
+    final levels = Mp3Envelope.granuleLevels(bytes);
+    if (levels.isEmpty) return null;
+    return WaveformMath.normalise(WaveformMath.bucketMax(levels, buckets));
   }
 }
 
@@ -138,12 +147,11 @@ class WaveformService {
   }
 
   Future<WaveformData?> _load(String trackId, String audioPath) async {
-    final cacheFile = File(_storage.waveformPath(trackId));
+    final cachePath = _storage.waveformPath(trackId);
     try {
-      if (await cacheFile.exists()) {
-        final data = WaveformData.fromJson(
-          jsonDecode(await cacheFile.readAsString()),
-        );
+      final cached = await _storage.files.readString(cachePath);
+      if (cached != null) {
+        final data = WaveformData.fromJson(jsonDecode(cached));
         if (data != null && data.peaks.isNotEmpty) {
           return _memory[trackId] = data;
         }
@@ -167,8 +175,7 @@ class WaveformService {
     if (data == null) return null;
     _memory[trackId] = data;
     try {
-      await cacheFile.parent.create(recursive: true);
-      await cacheFile.writeAsString(jsonEncode(data.toJson()));
+      await _storage.files.writeString(cachePath, jsonEncode(data.toJson()));
     } catch (e) {
       debugPrint('Could not cache waveform: $e');
     }

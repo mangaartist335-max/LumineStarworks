@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -6,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:moneybeats/core/constants/layout.dart';
 import 'package:moneybeats/core/theme/app_colors.dart';
+import 'package:moneybeats/platform/media_store.dart';
 
 /// Cover art with a generated gradient fallback for songs without artwork.
 class ArtworkImage extends StatelessWidget {
@@ -39,10 +39,13 @@ class ArtworkImage extends StatelessWidget {
     if (file != null) {
       final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
       final cacheSize = size == null ? null : (size! * dpr).round();
-      image = Image.file(
-        File(file),
+      image = Image(
+        image: ResizeImage.resizeIfNeeded(
+          cacheSize,
+          null,
+          storedImageProvider(file),
+        ),
         fit: BoxFit.cover,
-        cacheWidth: cacheSize,
         gaplessPlayback: true,
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, _, _) => placeholder,
@@ -121,7 +124,7 @@ final artworkColorProvider = FutureProvider.family<Color?, String>((
   path,
 ) async {
   try {
-    final bytes = await File(path).readAsBytes();
+    final bytes = await readStoredBytes(path);
     final codec = await ui.instantiateImageCodec(
       bytes,
       targetWidth: 24,

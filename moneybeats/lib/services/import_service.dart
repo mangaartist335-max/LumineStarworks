@@ -12,6 +12,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:moneybeats/core/constants/app_constants.dart';
 import 'package:moneybeats/core/utilities/platform_capabilities.dart';
 import 'package:moneybeats/models/track.dart';
+import 'package:moneybeats/platform/memory_file.dart';
 import 'package:moneybeats/repositories/track_repository.dart';
 import 'package:moneybeats/services/storage_service.dart';
 import 'package:path/path.dart' as p;
@@ -147,11 +148,20 @@ abstract final class MetadataExtractor {
   static ExtractedMetadata extractSync(
     String path, {
     required String originalFileName,
-  }) {
+  }) => _fromFile(File(path), originalFileName);
+
+  /// Parses a song that is already in memory (the web build, where songs
+  /// live in browser storage rather than in files).
+  static ExtractedMetadata extractFromBytes(
+    Uint8List bytes, {
+    required String originalFileName,
+  }) => _fromFile(MemoryFile(bytes, originalFileName), originalFileName);
+
+  static ExtractedMetadata _fromFile(File file, String originalFileName) {
     final fallback = fromFileName(originalFileName);
     AudioMetadata? tags;
     try {
-      tags = readMetadata(File(path), getImage: true);
+      tags = readMetadata(file, getImage: true);
     } catch (_) {
       // Untagged or unusual files still import; we fall back to the file name.
       tags = null;
@@ -350,37 +360,49 @@ class MusicImportService {
     }
 
     final id = _uuid.v4();
-    final tempFile = File(
-      p.join(_storage.musicDir.path, '.importing-$id.$extension'),
-    );
-    File? finalFile;
+    final files = _storage.files;
+    final tempPath = p.join(_storage.musicDirPath, '.importing-$id.$extension');
+    String? finalPath;
     String? artworkPath;
     try {
-      final copy = await _copyAndHash(source, tempFile);
+      final copy = await _copyAndHash(source, tempPath);
       if (copy.size == 0) throw const ImportRejected('This file is empty.');
-      if (!await _looksLikeMp3(tempFile)) {
+      if (!await _looksLikeMp3(tempPath)) {
         throw const ImportRejected("This doesn't look like a valid MP3 file.");
       }
       if (await _tracks.existsWithHash(copy.hash)) {
-        await _storage.deleteQuietly(tempFile.path);
+        await _storage.deleteQuietly(tempPath);
         return null;
       }
 
-      finalFile = await tempFile.rename(_storage.musicPath('$id.$extension'));
-      final meta = await MetadataExtractor.extract(
-        finalFile.path,
-        originalFileName: source.name,
-      );
+      finalPath = _storage.musicPath('$id.$extension');
+      await files.rename(tempPath, finalPath);
+      // Real files are parsed on a background isolate; songs kept in
+      // browser storage are parsed from memory.
+      final meta = files.usesRealFiles
+          ? await MetadataExtractor.extract(
+              finalPath,
+              originalFileName: source.name,
+            )
+          : MetadataExtractor.extractFromBytes(
+              await files.readBytes(finalPath),
+              originalFileName: source.name,
+            );
 
       final art = meta.artworkBytes;
       if (art != null && art.isNotEmpty) {
         artworkPath = _storage.artworkPath('$id.${meta.artworkExtension}');
-        await File(artworkPath).writeAsBytes(art, flush: true);
+        await files.writeBytes(
+          artworkPath,
+          art,
+          mimeType:
+              'image/${meta.artworkExtension == 'jpg' ? 'jpeg' : meta.artworkExtension}',
+        );
       }
 
       final track = Track(
         id: id,
-        filePath: finalFile.path,
+        filePath: finalPath,
         originalFileName: source.name,
         title: meta.title,
         artist: meta.artist,
@@ -398,8 +420,8 @@ class MusicImportService {
       await _tracks.insert(track);
       return track;
     } catch (_) {
-      await _storage.deleteQuietly(tempFile.path);
-      await _storage.deleteQuietly(finalFile?.path);
+      await _storage.deleteQuietly(tempPath);
+      await _storage.deleteQuietly(finalPath);
       await _storage.deleteQuietly(artworkPath);
       rethrow;
     }
@@ -407,44 +429,35 @@ class MusicImportService {
 
   Future<({String hash, int size})> _copyAndHash(
     ImportSource source,
-    File target,
+    String targetPath,
   ) async {
     final digestSink = _DigestSink();
     final hasher = sha1.startChunkedConversion(digestSink);
-    final sink = target.openWrite();
-    var size = 0;
-    try {
-      await for (final chunk in source.openRead()) {
+    final size = await _storage.files.writeStream(
+      targetPath,
+      source.openRead().map((chunk) {
         hasher.add(chunk);
-        sink.add(chunk);
-        size += chunk.length;
-      }
-    } finally {
-      await sink.flush();
-      await sink.close();
-    }
+        return chunk;
+      }),
+      mimeType: 'audio/mpeg',
+    );
     hasher.close();
     return (hash: digestSink.value.toString(), size: size);
   }
 
   /// Checks for an ID3v2 header or an MPEG audio frame sync near the start.
-  Future<bool> _looksLikeMp3(File file) async {
-    final raf = await file.open();
-    try {
-      final head = await raf.read(4096);
-      if (head.length >= 3 &&
-          head[0] == 0x49 &&
-          head[1] == 0x44 &&
-          head[2] == 0x33) {
-        return true; // "ID3"
-      }
-      for (var i = 0; i + 1 < head.length; i++) {
-        if (head[i] == 0xFF && (head[i + 1] & 0xE0) == 0xE0) return true;
-      }
-      return false;
-    } finally {
-      await raf.close();
+  Future<bool> _looksLikeMp3(String path) async {
+    final head = await _storage.files.readHead(path, 4096);
+    if (head.length >= 3 &&
+        head[0] == 0x49 &&
+        head[1] == 0x44 &&
+        head[2] == 0x33) {
+      return true; // "ID3"
     }
+    for (var i = 0; i + 1 < head.length; i++) {
+      if (head[i] == 0xFF && (head[i + 1] & 0xE0) == 0xE0) return true;
+    }
+    return false;
   }
 }
 
