@@ -16,6 +16,7 @@ import 'package:moneybeats/core/theme/app_colors.dart';
 import 'package:moneybeats/core/theme/app_theme.dart';
 import 'package:moneybeats/core/utilities/platform_capabilities.dart';
 import 'package:moneybeats/features/account/account_controller.dart';
+import 'package:moneybeats/features/account/auth_screens.dart';
 import 'package:moneybeats/features/library/import_controller.dart';
 import 'package:moneybeats/features/library/library_providers.dart';
 import 'package:moneybeats/features/player/playback_coordinator.dart';
@@ -158,7 +159,9 @@ Future<CloudBackend?> _startCloud(CloudConfig config) async {
     ).timeout(const Duration(seconds: 10));
     return supabaseCloudBackend(sb.Supabase.instance.client, config);
   } catch (e) {
-    debugPrint('The cloud could not start (${e.runtimeType}); running offline.');
+    debugPrint(
+      'The cloud could not start (${e.runtimeType}); running offline.',
+    );
     return null;
   }
 }
@@ -184,20 +187,59 @@ Future<void> _seedLibrary(ProviderContainer container, String path) async {
   }
 }
 
-class MoneyBeatsApp extends ConsumerWidget {
+/// The root navigator, for screens opened from outside the UI (an email
+/// link that resets a password).
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
+class MoneyBeatsApp extends ConsumerStatefulWidget {
   const MoneyBeatsApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MoneyBeatsApp> createState() => _MoneyBeatsAppState();
+}
+
+class _MoneyBeatsAppState extends ConsumerState<MoneyBeatsApp> {
+  // Sync when the app comes back to the foreground (cheap; batched).
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onResume: () =>
+        ref.read(cloudSyncServiceProvider)?.schedule(immediate: true),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle; // Start listening.
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // Starts session restore, listening tracking and library/queue syncing.
     ref.watch(playbackCoordinatorProvider);
     // Restores and applies the saved Studio sound from the first song.
     ref.watch(audioEffectsServiceProvider);
     // Restores the signed-in account (if any) and starts syncing.
     ref.watch(accountControllerProvider.select((s) => s.status));
+    // A password-reset link was opened: ask for the new password.
+    ref.listen(accountControllerProvider.select((s) => s.recoveringPassword), (
+      _,
+      recovering,
+    ) {
+      if (recovering) {
+        rootNavigatorKey.currentState?.push(
+          authRoute(const ResetPasswordScreen(), 'auth/reset'),
+        );
+      }
+    });
 
     return MaterialApp(
       title: AppConstants.appName,
+      navigatorKey: rootNavigatorKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       darkTheme: AppTheme.dark(),

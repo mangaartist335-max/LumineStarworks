@@ -213,7 +213,10 @@ class CloudSyncService {
   Future<SyncStatus> _sync() async {
     final uid = _userId;
     if (uid == null) return _status;
-    if (!await _settings.getBool(CloudSettingsKeys.syncEnabled, fallback: true)) {
+    if (!await _settings.getBool(
+      CloudSettingsKeys.syncEnabled,
+      fallback: true,
+    )) {
       _emit(_status.copyWith(phase: SyncPhase.disabled, clearMessage: true));
       return _status;
     }
@@ -305,10 +308,8 @@ class CloudSyncService {
       (await _data.pendingRecords(uid)).length +
       (await _listeningEnabled() ? await _data.pendingListeningCount(uid) : 0);
 
-  Future<bool> _listeningEnabled() => _settings.getBool(
-    CloudSettingsKeys.listeningSyncEnabled,
-    fallback: true,
-  );
+  Future<bool> _listeningEnabled() =>
+      _settings.getBool(CloudSettingsKeys.listeningSyncEnabled, fallback: true);
 
   Future<void> _ensureDevice(String uid) async {
     if (_registeredFor == uid) return;

@@ -59,9 +59,13 @@ void main() {
   var counter = 0;
   Future<String> listen({DateTime? at, double completion = 100}) async {
     final id = 'session-${counter++}';
-    final start = at ?? DateTime.utc(2026, 11, 28, 10).add(Duration(minutes: counter * 4));
+    final start =
+        at ??
+        DateTime.utc(2026, 11, 28, 10).add(Duration(minutes: counter * 4));
     final duration = const Duration(minutes: 3);
-    final played = Duration(milliseconds: (duration.inMilliseconds * completion / 100).round());
+    final played = Duration(
+      milliseconds: (duration.inMilliseconds * completion / 100).round(),
+    );
     await sessions.finalize(
       ListeningSession(
         id: id,
@@ -69,7 +73,9 @@ void main() {
         trackTitle: 'Song $counter',
         startedAt: start,
         endedAt: start.add(played),
-        status: completion >= 90 ? ListeningSessionStatus.completed : ListeningSessionStatus.skipped,
+        status: completion >= 90
+            ? ListeningSessionStatus.completed
+            : ListeningSessionStatus.skipped,
         createdAt: start,
         updatedAt: start.add(played),
         policyVersion: 1,
@@ -83,25 +89,34 @@ void main() {
   }
 
   group('guest data and ownership', () {
-    test('guest listening is never uploaded unless the person links it', () async {
-      await listen();
-      await listen();
-      final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
-      scope.signIn(ana);
-      await sync.start(ana);
-      await sync.syncNow();
-      expect(cloud.listening.stored, isEmpty, reason: 'guest history stays local');
-      expect((await data.guestRecordCounts()).sessions, 2);
+    test(
+      'guest listening is never uploaded unless the person links it',
+      () async {
+        await listen();
+        await listen();
+        final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
+        scope.signIn(ana);
+        await sync.start(ana);
+        await sync.syncNow();
+        expect(
+          cloud.listening.stored,
+          isEmpty,
+          reason: 'guest history stays local',
+        );
+        expect((await data.guestRecordCounts()).sessions, 2);
 
-      await data.linkGuestRecords(ana);
-      await sync.syncNow();
-      expect(cloud.listening.stored, hasLength(2));
-      expect(
-        cloud.listening.stored.values.every((a) => a.assessmentStatus == 'flagged'),
-        isTrue,
-        reason: 'linked guest history is uploaded as guest_linked',
-      );
-    });
+        await data.linkGuestRecords(ana);
+        await sync.syncNow();
+        expect(cloud.listening.stored, hasLength(2));
+        expect(
+          cloud.listening.stored.values.every(
+            (a) => a.assessmentStatus == 'flagged',
+          ),
+          isTrue,
+          reason: 'linked guest history is uploaded as guest_linked',
+        );
+      },
+    );
 
     test('records of one account are never synced into another', () async {
       final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
@@ -117,8 +132,12 @@ void main() {
       await sync.syncNow();
       expect(cloud.listening.stored, isEmpty);
       expect(cloud.presets.records, isEmpty);
-      expect((await data.guestRecordCounts()).isEmpty, isTrue,
-          reason: 'another account\'s records aren\'t offered as guest data either');
+      expect(
+        (await data.guestRecordCounts()).isEmpty,
+        isTrue,
+        reason:
+            'another account\'s records aren\'t offered as guest data either',
+      );
     });
   });
 
@@ -137,49 +156,65 @@ void main() {
       expect(await data.syncedListeningCount(ana), 120);
 
       await sync.syncNow();
-      expect(cloud.listening.batches, [50, 50, 20], reason: 'nothing is sent twice');
+      expect(cloud.listening.batches, [
+        50,
+        50,
+        20,
+      ], reason: 'nothing is sent twice');
     });
 
-    test('a lost acknowledgement is safe: the retry comes back as duplicate', () async {
-      final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
-      scope.signIn(ana);
-      final id = await listen();
-      final device = await devices.current();
-      // The server received it, but the app never heard back.
-      await cloud.listening.submit(device.deviceId, await data.pendingListening(ana));
-      await sync.start(ana);
-      await sync.syncNow();
-      expect(cloud.listening.stored, hasLength(1));
-      final rows = await env.database.db.query(
-        'listening_sessions',
-        where: 'session_id = ?',
-        whereArgs: [id],
-      );
-      expect(rows.single['cloud_status'], 'duplicate');
-    });
+    test(
+      'a lost acknowledgement is safe: the retry comes back as duplicate',
+      () async {
+        final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
+        scope.signIn(ana);
+        final id = await listen();
+        final device = await devices.current();
+        // The server received it, but the app never heard back.
+        await cloud.listening.submit(
+          device.deviceId,
+          await data.pendingListening(ana),
+        );
+        await sync.start(ana);
+        await sync.syncNow();
+        expect(cloud.listening.stored, hasLength(1));
+        final rows = await env.database.db.query(
+          'listening_sessions',
+          where: 'session_id = ?',
+          whereArgs: [id],
+        );
+        expect(rows.single['cloud_status'], 'duplicate');
+      },
+    );
 
-    test('offline: work waits, backs off, and goes through when back online', () async {
-      final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
-      scope.signIn(ana);
-      await listen();
-      await listen();
-      cloud.state.offline = true;
-      await sync.start(ana);
-      final offline = await sync.syncNow();
-      expect(offline.phase, SyncPhase.offline);
-      expect(offline.pending, 2);
-      expect(offline.summary, contains('2 changes waiting'));
+    test(
+      'offline: work waits, backs off, and goes through when back online',
+      () async {
+        final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
+        scope.signIn(ana);
+        await listen();
+        await listen();
+        cloud.state.offline = true;
+        await sync.start(ana);
+        final offline = await sync.syncNow();
+        expect(offline.phase, SyncPhase.offline);
+        expect(offline.pending, 2);
+        expect(offline.summary, contains('2 changes waiting'));
 
-      expect(sync.backoff(1).inSeconds, inInclusiveRange(5, 6));
-      expect(sync.backoff(2).inSeconds, inInclusiveRange(10, 12));
-      expect(sync.backoff(20), lessThanOrEqualTo(const Duration(minutes: 36)));
+        expect(sync.backoff(1).inSeconds, inInclusiveRange(5, 6));
+        expect(sync.backoff(2).inSeconds, inInclusiveRange(10, 12));
+        expect(
+          sync.backoff(20),
+          lessThanOrEqualTo(const Duration(minutes: 36)),
+        );
 
-      cloud.state.offline = false;
-      final online = await sync.syncNow();
-      expect(online.phase, SyncPhase.idle);
-      expect(online.summary, 'All records synchronized');
-      expect(cloud.listening.stored, hasLength(2));
-    });
+        cloud.state.offline = false;
+        final online = await sync.syncNow();
+        expect(online.phase, SyncPhase.idle);
+        expect(online.summary, 'All records synchronized');
+        expect(cloud.listening.stored, hasLength(2));
+      },
+    );
 
     test('nothing uploads while listening sync is off', () async {
       final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
@@ -203,23 +238,33 @@ void main() {
       expect((await sync.syncNow()).phase, SyncPhase.disabled);
     });
 
-    test('cleared cloud history is never uploaded again by an old device', () async {
-      final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
-      scope.signIn(ana);
-      await listen(at: DateTime.utc(2026, 11, 20));
-      await cloud.listening.clearHistory();
-      await sync.start(ana);
-      await sync.syncNow();
-      expect(cloud.listening.stored, isEmpty);
-      expect(await data.pendingListeningCount(ana), 0, reason: 'marked as cleared, not retried');
-    });
+    test(
+      'cleared cloud history is never uploaded again by an old device',
+      () async {
+        final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
+        scope.signIn(ana);
+        await listen(at: DateTime.utc(2026, 11, 20));
+        await cloud.listening.clearHistory();
+        await sync.start(ana);
+        await sync.syncNow();
+        expect(cloud.listening.stored, isEmpty);
+        expect(
+          await data.pendingListeningCount(ana),
+          0,
+          reason: 'marked as cleared, not retried',
+        );
+      },
+    );
   });
 
   group('presets and playlists', () {
     test('edits sync with versions', () async {
       final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
       scope.signIn(ana);
-      final preset = await presets.create('Late Night', AudioEffectSettings.original);
+      final preset = await presets.create(
+        'Late Night',
+        AudioEffectSettings.original,
+      );
       await sync.start(ana);
       await sync.syncNow();
       expect(cloud.presets.records[preset.id]!.version, 1);
@@ -241,68 +286,95 @@ void main() {
       // Another device saved later than this device's offline edit.
       await presets.rename(preset.id, 'Edited here (older)');
       cloud.state.now = DateTime.now().toUtc().add(const Duration(hours: 1));
-      cloud.presets.putFromElsewhere(preset.id, 'Edited elsewhere (newer)', {'settings': {}});
+      cloud.presets.putFromElsewhere(preset.id, 'Edited elsewhere (newer)', {
+        'settings': {},
+      });
       final status = await sync.syncNow();
       expect(status.conflictsResolved, 1);
-      expect((await presets.getById(preset.id))!.name, 'Edited elsewhere (newer)');
+      expect(
+        (await presets.getById(preset.id))!.name,
+        'Edited elsewhere (newer)',
+      );
 
       // Now this device's edit is the newer one.
-      cloud.state.now = DateTime.now().toUtc().subtract(const Duration(hours: 2));
-      cloud.presets.putFromElsewhere(preset.id, 'Old edit elsewhere', {'settings': {}});
+      cloud.state.now = DateTime.now().toUtc().subtract(
+        const Duration(hours: 2),
+      );
+      cloud.presets.putFromElsewhere(preset.id, 'Old edit elsewhere', {
+        'settings': {},
+      });
       await Future<void>.delayed(const Duration(milliseconds: 5));
       await presets.rename(preset.id, 'Newest edit here');
       await sync.syncNow();
       expect(cloud.presets.records[preset.id]!.name, 'Newest edit here');
     });
 
-    test('deletions sync both ways and can\'t be undone by an old device', () async {
-      final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
-      scope.signIn(ana);
-      final keep = await presets.create('Keep', AudioEffectSettings.original);
-      final drop = await presets.create('Drop', AudioEffectSettings.original);
-      await sync.start(ana);
-      await sync.syncNow();
+    test(
+      'deletions sync both ways and can\'t be undone by an old device',
+      () async {
+        final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
+        scope.signIn(ana);
+        final keep = await presets.create('Keep', AudioEffectSettings.original);
+        final drop = await presets.create('Drop', AudioEffectSettings.original);
+        await sync.start(ana);
+        await sync.syncNow();
 
-      await presets.delete(drop.id);
-      await sync.syncNow();
-      expect(cloud.presets.records.containsKey(drop.id), isFalse);
-      expect(cloud.presets.tombstones.containsKey(drop.id), isTrue);
+        await presets.delete(drop.id);
+        await sync.syncNow();
+        expect(cloud.presets.records.containsKey(drop.id), isFalse);
+        expect(cloud.presets.tombstones.containsKey(drop.id), isTrue);
 
-      cloud.presets.deleteFromElsewhere(keep.id);
-      await sync.syncNow();
-      expect(await presets.getById(keep.id), isNull, reason: 'deleted on another device');
+        cloud.presets.deleteFromElsewhere(keep.id);
+        await sync.syncNow();
+        expect(
+          await presets.getById(keep.id),
+          isNull,
+          reason: 'deleted on another device',
+        );
 
-      // An offline device still editing the deleted preset can't revive it.
-      final old = await presets.create('Revived?', AudioEffectSettings.original);
-      cloud.presets.deleteFromElsewhere(old.id);
-      await sync.syncNow();
-      expect(cloud.presets.records.containsKey(old.id), isFalse);
-      expect(await presets.getById(old.id), isNull);
-    });
+        // An offline device still editing the deleted preset can't revive it.
+        final old = await presets.create(
+          'Revived?',
+          AudioEffectSettings.original,
+        );
+        cloud.presets.deleteFromElsewhere(old.id);
+        await sync.syncNow();
+        expect(cloud.presets.records.containsKey(old.id), isFalse);
+        expect(await presets.getById(old.id), isNull);
+      },
+    );
 
-    test('a new device gets synced playlists, with missing songs marked', () async {
-      final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
-      scope.signIn(ana);
-      cloud.playlists.putFromElsewhere('list-1', 'Road Trip', {
-        'tracks': [
-          {'fingerprint': 'a' * 64, 'title': 'Not on this phone', 'artist': 'Someone'},
-        ],
-      });
-      await sync.start(ana);
-      await sync.syncNow();
-      final all = await playlists.getAll();
-      expect(all.single.name, 'Road Trip');
-      expect(all.single.trackIds, isEmpty);
-      final missing = await data.unavailableTracks('list-1');
-      expect(missing.single.title, 'Not on this phone');
+    test(
+      'a new device gets synced playlists, with missing songs marked',
+      () async {
+        final ana = cloud.auth.addAccount('ana@example.test', 'Listen2Music!');
+        scope.signIn(ana);
+        cloud.playlists.putFromElsewhere('list-1', 'Road Trip', {
+          'tracks': [
+            {
+              'fingerprint': 'a' * 64,
+              'title': 'Not on this phone',
+              'artist': 'Someone',
+            },
+          ],
+        });
+        await sync.start(ana);
+        await sync.syncNow();
+        final all = await playlists.getAll();
+        expect(all.single.name, 'Road Trip');
+        expect(all.single.trackIds, isEmpty);
+        final missing = await data.unavailableTracks('list-1');
+        expect(missing.single.title, 'Not on this phone');
 
-      // Editing here keeps the missing song in the cloud copy.
-      await playlists.rename('list-1', 'Road Trip 2026');
-      await sync.syncNow();
-      final tracks = cloud.playlists.records['list-1']!.data['tracks'] as List;
-      expect(tracks.single['title'], 'Not on this phone');
-      expect(SyncRecordType.fromCode('playlist'), SyncRecordType.playlist);
-    });
+        // Editing here keeps the missing song in the cloud copy.
+        await playlists.rename('list-1', 'Road Trip 2026');
+        await sync.syncNow();
+        final tracks =
+            cloud.playlists.records['list-1']!.data['tracks'] as List;
+        expect(tracks.single['title'], 'Not on this phone');
+        expect(SyncRecordType.fromCode('playlist'), SyncRecordType.playlist);
+      },
+    );
   });
 
   group('devices', () {
@@ -330,7 +402,10 @@ void main() {
       expect(status.phase, SyncPhase.idle);
       expect(revokedCalls, 0);
       expect((await devices.current()).deviceId, isNot(old));
-      expect(cloud.devices.registered.keys, contains((await devices.current()).deviceId));
+      expect(
+        cloud.devices.registered.keys,
+        contains((await devices.current()).deviceId),
+      );
     });
 
     test('the device registers once per run', () async {

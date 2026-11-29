@@ -16,10 +16,15 @@ class FakeCloudState {
   int calls = 0;
   DateTime now = DateTime.utc(2026, 11, 29, 12);
 
+  /// While set, calls wait for it (like a slow network).
+  Completer<void>? hold;
+
   void tick([Duration by = const Duration(seconds: 1)]) => now = now.add(by);
 
   Future<void> gate() async {
     calls++;
+    final wait = hold;
+    if (wait != null) await wait.future;
     if (offline) throw const CloudFailure(CloudFailureCode.offline);
   }
 }
@@ -86,19 +91,27 @@ class FakeAuth implements AuthRepository {
       throw const CloudFailure(CloudFailureCode.weakPassword);
     }
     // Like the real server: an existing address looks the same as a new one.
-    _accounts.putIfAbsent(email, () => _Account('user-${_nextId++}', email, password));
+    _accounts.putIfAbsent(
+      email,
+      () => _Account('user-${_nextId++}', email, password),
+    );
     sentEmails.add('confirm:$email');
     return SignUpOutcome.confirmationSent;
   }
 
   @override
-  Future<CloudUser> signIn({required String email, required String password}) async {
+  Future<CloudUser> signIn({
+    required String email,
+    required String password,
+  }) async {
     await state.gate();
     final a = _accounts[email];
     if (a == null || a.password != password) {
       throw const CloudFailure(CloudFailureCode.invalidCredentials);
     }
-    if (!a.confirmed) throw const CloudFailure(CloudFailureCode.emailNotConfirmed);
+    if (!a.confirmed) {
+      throw const CloudFailure(CloudFailureCode.emailNotConfirmed);
+    }
     _current = CloudUser(id: a.id, email: a.email, emailConfirmed: true);
     _events.add(AuthEvent(AuthEventKind.signedIn, _current));
     return _current!;
@@ -121,7 +134,9 @@ class FakeAuth implements AuthRepository {
     await state.gate();
     final user = _current;
     if (user == null) throw const CloudFailure(CloudFailureCode.sessionExpired);
-    if (newPassword.length < 8) throw const CloudFailure(CloudFailureCode.weakPassword);
+    if (newPassword.length < 8) {
+      throw const CloudFailure(CloudFailureCode.weakPassword);
+    }
     _accounts[user.email]!.password = newPassword;
   }
 
@@ -178,12 +193,19 @@ class FakeProfiles implements RemoteProfileRepository {
     final uid = _uid;
     return profiles.putIfAbsent(
       uid,
-      () => CloudProfile(id: uid, username: 'listener_$uid', displayName: 'MoneyBeats Listener'),
+      () => CloudProfile(
+        id: uid,
+        username: 'listener_$uid',
+        displayName: 'MoneyBeats Listener',
+      ),
     );
   }
 
   @override
-  Future<CloudProfile> updateProfile({String? displayName, String? username}) async {
+  Future<CloudProfile> updateProfile({
+    String? displayName,
+    String? username,
+  }) async {
     final current = await fetchProfile();
     if (username != null) {
       if (!RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(username)) {
@@ -193,13 +215,18 @@ class FakeProfiles implements RemoteProfileRepository {
         throw const CloudFailure(CloudFailureCode.usernameTaken);
       }
     }
-    return profiles[current.id] = current.copyWith(username: username, displayName: displayName);
+    return profiles[current.id] = current.copyWith(
+      username: username,
+      displayName: displayName,
+    );
   }
 
   @override
   Future<CloudProfile> uploadAvatar(Uint8List bytes, String extension) async {
     final current = await fetchProfile();
-    return profiles[current.id] = current.copyWith(avatarPath: '${current.id}/avatar.$extension');
+    return profiles[current.id] = current.copyWith(
+      avatarPath: '${current.id}/avatar.$extension',
+    );
   }
 
   @override
@@ -229,7 +256,8 @@ class FakeProfiles implements RemoteProfileRepository {
     }
     return prefs[_uid] = CloudPreferences(
       cloudSyncEnabled: cloudSyncEnabled ?? current.cloudSyncEnabled,
-      listeningHistoryEnabled: listeningHistoryEnabled ?? current.listeningHistoryEnabled,
+      listeningHistoryEnabled:
+          listeningHistoryEnabled ?? current.listeningHistoryEnabled,
       version: current.version + 1,
     );
   }
@@ -263,8 +291,17 @@ class FakeDevices implements RemoteDeviceRepository {
   @override
   Future<void> revoke(String deviceId) async {
     await state.gate();
-    if (!registered.containsKey(deviceId)) throw const CloudFailure(CloudFailureCode.notFound);
+    final device = registered[deviceId];
+    if (device == null) throw const CloudFailure(CloudFailureCode.notFound);
     revoked.add(deviceId);
+    registered[deviceId] = CloudDevice(
+      deviceId: device.deviceId,
+      deviceName: device.deviceName,
+      platform: device.platform,
+      firstSeenAt: device.firstSeenAt,
+      lastSeenAt: device.lastSeenAt,
+      revokedAt: state.now,
+    );
   }
 
   @override
@@ -287,11 +324,18 @@ class FakeListening implements RemoteListeningRepository {
   bool syncDisabled = false;
 
   @override
-  Future<List<ListeningAck>> submit(String deviceId, List<ListeningUpload> sessions) async {
+  Future<List<ListeningAck>> submit(
+    String deviceId,
+    List<ListeningUpload> sessions,
+  ) async {
     await state.gate();
-    if (devices.revoked.contains(deviceId)) throw const CloudFailure(CloudFailureCode.deviceRevoked);
+    if (devices.revoked.contains(deviceId)) {
+      throw const CloudFailure(CloudFailureCode.deviceRevoked);
+    }
     if (syncDisabled) throw const CloudFailure(CloudFailureCode.syncDisabled);
-    if (sessions.length > 50) throw const CloudFailure(CloudFailureCode.invalidInput);
+    if (sessions.length > 50) {
+      throw const CloudFailure(CloudFailureCode.invalidInput);
+    }
     batches.add(sessions.length);
     return [
       for (final s in sessions)
@@ -302,14 +346,17 @@ class FakeListening implements RemoteListeningRepository {
             localSessionId: s.localSessionId,
             result: 'duplicate',
             submissionId: stored['$deviceId:${s.localSessionId}']!.submissionId,
-            assessmentStatus: stored['$deviceId:${s.localSessionId}']!.assessmentStatus,
+            assessmentStatus:
+                stored['$deviceId:${s.localSessionId}']!.assessmentStatus,
           )
         else
           stored['$deviceId:${s.localSessionId}'] = ListeningAck(
             localSessionId: s.localSessionId,
             result: 'stored',
             submissionId: 'sub-${stored.length + 1}',
-            assessmentStatus: s.origin == 'guest_linked' ? 'flagged' : 'accepted',
+            assessmentStatus: s.origin == 'guest_linked'
+                ? 'flagged'
+                : 'accepted',
           ),
     ];
   }
@@ -339,18 +386,33 @@ class FakeRecords implements RemoteRecordRepository {
   void putFromElsewhere(String id, String name, Map<String, dynamic> data) {
     state.tick();
     final version = (records[id]?.version ?? 0) + 1;
-    records[id] = RemoteRecord(id: id, name: name, data: data, version: version, updatedAt: state.now);
+    records[id] = RemoteRecord(
+      id: id,
+      name: name,
+      data: data,
+      version: version,
+      updatedAt: state.now,
+    );
   }
 
   /// Simulates another device deleting a record.
   void deleteFromElsewhere(String id) {
     state.tick();
     final old = records.remove(id);
-    tombstones[id] = RemoteDeletion(id: id, deletedAt: state.now, version: (old?.version ?? 0) + 1);
+    tombstones[id] = RemoteDeletion(
+      id: id,
+      deletedAt: state.now,
+      version: (old?.version ?? 0) + 1,
+    );
   }
 
   @override
-  Future<SaveResult> save(String id, String name, Map<String, dynamic> data, int baseVersion) async {
+  Future<SaveResult> save(
+    String id,
+    String name,
+    Map<String, dynamic> data,
+    int baseVersion,
+  ) async {
     await state.gate();
     if (tombstones.containsKey(id)) return const SaveResult(SaveStatus.deleted);
     final current = records[id];
@@ -359,7 +421,13 @@ class FakeRecords implements RemoteRecordRepository {
     }
     state.tick();
     final version = baseVersion + 1;
-    records[id] = RemoteRecord(id: id, name: name, data: data, version: version, updatedAt: state.now);
+    records[id] = RemoteRecord(
+      id: id,
+      name: name,
+      data: data,
+      version: version,
+      updatedAt: state.now,
+    );
     return SaveResult(SaveStatus.saved, version);
   }
 
@@ -367,11 +435,19 @@ class FakeRecords implements RemoteRecordRepository {
   Future<String> delete(String id, {int? baseVersion}) async {
     await state.gate();
     final current = records[id];
-    if (current == null) return tombstones.containsKey(id) ? 'deleted' : 'missing';
-    if (baseVersion != null && current.version != baseVersion) return 'conflict';
+    if (current == null) {
+      return tombstones.containsKey(id) ? 'deleted' : 'missing';
+    }
+    if (baseVersion != null && current.version != baseVersion) {
+      return 'conflict';
+    }
     records.remove(id);
     state.tick();
-    tombstones[id] = RemoteDeletion(id: id, deletedAt: state.now, version: current.version + 1);
+    tombstones[id] = RemoteDeletion(
+      id: id,
+      deletedAt: state.now,
+      version: current.version + 1,
+    );
     return 'deleted';
   }
 
@@ -403,7 +479,10 @@ class FakeAccount implements RemoteAccountRepository {
   @override
   Future<Map<String, dynamic>> exportData() async {
     await state.gate();
-    return {'format': 'moneybeats-account-export', 'account': {'id': auth.currentUser?.id}};
+    return {
+      'format': 'moneybeats-account-export',
+      'account': {'id': auth.currentUser?.id},
+    };
   }
 
   @override

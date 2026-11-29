@@ -90,7 +90,11 @@ class PlaylistRepository {
   Future<void> delete(String playlistId) async {
     await _db.transaction((txn) async {
       // A synced playlist leaves a note so the deletion reaches the cloud.
-      await SyncJournal.recordDeletion(txn, SyncRecordType.playlist, playlistId);
+      await SyncJournal.recordDeletion(
+        txn,
+        SyncRecordType.playlist,
+        playlistId,
+      );
       await txn.delete('playlists', where: 'id = ?', whereArgs: [playlistId]);
     });
     _database.notify(DataChange.playlists);

@@ -390,7 +390,11 @@ class AccountDataRepository {
     'synced_at': DateTime.now().millisecondsSinceEpoch,
   }, conflictAlgorithm: ConflictAlgorithm.replace);
 
-  Future<int?> syncedVersion(String userId, SyncRecordType type, String id) async {
+  Future<int?> syncedVersion(
+    String userId,
+    SyncRecordType type,
+    String id,
+  ) async {
     final rows = await _db.query(
       'sync_state',
       columns: ['remote_version'],
@@ -422,7 +426,8 @@ class AccountDataRepository {
       }
       if (type == SyncRecordType.audioPreset) {
         final settings = AudioEffectSettings.fromJson(
-          (record.data['settings'] as Map?)?.cast<String, dynamic>() ?? const {},
+          (record.data['settings'] as Map?)?.cast<String, dynamic>() ??
+              const {},
         ).validated();
         final row = {
           'name': _clean(record.name, 40, 'My sound'),
@@ -570,12 +575,11 @@ class AccountDataRepository {
     String userId,
     SyncRecordType type,
     String id,
-  ) async =>
-      (await _db.query(
-        'sync_queue',
-        where: 'owner_user_id = ? AND record_type = ? AND record_id = ?',
-        whereArgs: [userId, type.code, id],
-      )).isNotEmpty;
+  ) async => (await _db.query(
+    'sync_queue',
+    where: 'owner_user_id = ? AND record_type = ? AND record_id = ?',
+    whereArgs: [userId, type.code, id],
+  )).isNotEmpty;
 
   /// Local change time of a record (null if it isn't on this device).
   Future<int?> localUpdatedAt(SyncRecordType type, String id) async {
@@ -610,7 +614,10 @@ class AccountDataRepository {
 
   // ------------------------------------------------------------- queue
 
-  Future<List<QueuedOperation>> dueOperations(String userId, DateTime now) async {
+  Future<List<QueuedOperation>> dueOperations(
+    String userId,
+    DateTime now,
+  ) async {
     final rows = await _db.query(
       'sync_queue',
       where: 'owner_user_id = ? AND next_attempt_at <= ?',
@@ -620,7 +627,8 @@ class AccountDataRepository {
     );
     return [
       for (final r in rows)
-        if (SyncRecordType.fromCode(r['record_type']! as String) case final type?)
+        if (SyncRecordType.fromCode(r['record_type']! as String)
+            case final type?)
           QueuedOperation(
             opId: r['op_id']! as String,
             type: type,

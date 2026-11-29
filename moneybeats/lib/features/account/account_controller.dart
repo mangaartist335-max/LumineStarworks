@@ -101,7 +101,9 @@ class AccountState {
         ? null
         : (pendingConfirmationEmail ?? this.pendingConfirmationEmail),
     recoveringPassword: recoveringPassword ?? this.recoveringPassword,
-    guestRecords: clearGuestRecords ? null : (guestRecords ?? this.guestRecords),
+    guestRecords: clearGuestRecords
+        ? null
+        : (guestRecords ?? this.guestRecords),
     cloudSyncEnabled: cloudSyncEnabled ?? this.cloudSyncEnabled,
     listeningSyncEnabled: listeningSyncEnabled ?? this.listeningSyncEnabled,
     researchConsent: researchConsent ?? this.researchConsent,
@@ -114,6 +116,7 @@ final accountControllerProvider =
 
 class AccountController extends Notifier<AccountState> {
   StreamSubscription<AuthEvent>? _events;
+  String? _enteringUserId;
 
   /// The research-participation policy people agree to.
   static const researchPolicyVersion = '2026-11';
@@ -211,13 +214,18 @@ class AccountController extends Notifier<AccountState> {
   }
 
   Future<void> _enter(CloudUser user, {bool freshSignIn = false}) async {
+    // The sign-in call and its auth event can both arrive; enter once.
+    if (_enteringUserId == user.id) return;
+    _enteringUserId = user.id;
     ref.read(accountScopeProvider).signIn(user.id);
     final settings = ref.read(settingsRepositoryProvider);
     CloudProfile? cached;
     try {
       final text = await settings.getString(_profileCacheKey(user.id));
       if (text != null) {
-        cached = CloudProfile.fromJson(jsonDecode(text) as Map<String, dynamic>);
+        cached = CloudProfile.fromJson(
+          jsonDecode(text) as Map<String, dynamic>,
+        );
       }
     } catch (_) {
       cached = null;
@@ -239,7 +247,9 @@ class AccountController extends Notifier<AccountState> {
 
     // Guest records are only linked if the person says so.
     if (await settings.getString(_guestDecisionKey(user.id)) == null) {
-      final counts = await ref.read(accountDataRepositoryProvider).guestRecordCounts();
+      final counts = await ref
+          .read(accountDataRepositoryProvider)
+          .guestRecordCounts();
       if (counts.isEmpty) {
         await settings.setString(_guestDecisionKey(user.id), 'nothing');
       } else {
@@ -252,13 +262,11 @@ class AccountController extends Notifier<AccountState> {
   }
 
   Future<void> _leave({String? notice}) async {
+    _enteringUserId = null;
     ref.read(accountScopeProvider).signOut();
     await _sync?.stop();
     final configProblem = state.configProblem;
-    state = AccountState(
-      notice: notice,
-      configProblem: configProblem,
-    );
+    state = AccountState(notice: notice, configProblem: configProblem);
   }
 
   void _onDeviceRevoked() {
@@ -300,20 +308,22 @@ class AccountController extends Notifier<AccountState> {
         if (state.user?.id != user.id) await _enter(user, freshSignIn: true);
       });
 
-  Future<bool> resendConfirmation() => _run((cloud) async {
-    final email = state.pendingConfirmationEmail;
-    if (email == null) return;
-    await cloud.auth.resendConfirmation(email);
+  /// Sends the confirmation email again (to [email], or the address just
+  /// used to sign up).
+  Future<bool> resendConfirmation([String? email]) => _run((cloud) async {
+    final to = (email ?? state.pendingConfirmationEmail)?.trim();
+    if (to == null || to.isEmpty) return;
+    await cloud.auth.resendConfirmation(to);
+    state = state.copyWith(pendingConfirmationEmail: to);
   }, success: 'We sent another confirmation link.');
 
   /// After confirming in the browser on another device: try signing in.
   void forgetPendingConfirmation() =>
       state = state.copyWith(clearPendingConfirmation: true);
 
-  Future<bool> sendPasswordReset(String email) => _run(
-    (cloud) => cloud.auth.sendPasswordReset(email),
-    success: 'If that email has an account, a reset link is on its way.',
-  );
+  /// The screen shows its own confirmation, so there's no notice here.
+  Future<bool> sendPasswordReset(String email) =>
+      _run((cloud) => cloud.auth.sendPasswordReset(email));
 
   Future<bool> completePasswordReset(String newPassword) => _run((cloud) async {
     await cloud.auth.updatePassword(newPassword);
@@ -358,7 +368,10 @@ class AccountController extends Notifier<AccountState> {
       final consents = await cloud.account.activeConsents();
       if (state.user?.id != user.id) return;
       final settings = ref.read(settingsRepositoryProvider);
-      await settings.setBool(CloudSettingsKeys.syncEnabled, prefs.cloudSyncEnabled);
+      await settings.setBool(
+        CloudSettingsKeys.syncEnabled,
+        prefs.cloudSyncEnabled,
+      );
       await settings.setBool(
         CloudSettingsKeys.listeningSyncEnabled,
         prefs.listeningHistoryEnabled,
@@ -377,17 +390,18 @@ class AccountController extends Notifier<AccountState> {
     }
   }
 
-  Future<bool> updateProfile({String? displayName, String? username}) =>
-      _run((cloud) async {
-        final profile = await cloud.profiles.updateProfile(
-          displayName: displayName,
-          username: username,
-        );
-        state = state.copyWith(profile: profile);
-        await ref
-            .read(settingsRepositoryProvider)
-            .setString(_profileCacheKey(profile.id), jsonEncode(profile.toJson()));
-      }, success: 'Profile saved.');
+  Future<bool> updateProfile({String? displayName, String? username}) => _run((
+    cloud,
+  ) async {
+    final profile = await cloud.profiles.updateProfile(
+      displayName: displayName,
+      username: username,
+    );
+    state = state.copyWith(profile: profile);
+    await ref
+        .read(settingsRepositoryProvider)
+        .setString(_profileCacheKey(profile.id), jsonEncode(profile.toJson()));
+  }, success: 'Profile saved.');
 
   Future<bool> setAvatar(Uint8List bytes, String extension) =>
       _run((cloud) async {
@@ -469,7 +483,10 @@ class AccountController extends Notifier<AccountState> {
 
   Future<bool> setResearchConsent(bool granted) => _run((cloud) async {
     if (granted) {
-      await cloud.account.grantConsent(ConsentType.research, researchPolicyVersion);
+      await cloud.account.grantConsent(
+        ConsentType.research,
+        researchPolicyVersion,
+      );
     } else {
       await cloud.account.revokeConsent(ConsentType.research);
     }

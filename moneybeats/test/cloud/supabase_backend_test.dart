@@ -25,7 +25,8 @@ import 'package:moneybeats/services/cloud/cloud_models.dart';
 import 'package:moneybeats/services/cloud/device_identity_store.dart';
 import 'package:moneybeats/services/cloud/supabase_cloud.dart';
 import 'package:moneybeats/services/sync/cloud_sync_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthClientOptions, AuthFlowType, SupabaseClient;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthClientOptions, AuthFlowType, SupabaseClient;
 
 import '../helpers/test_env.dart';
 
@@ -35,7 +36,8 @@ final _key = _env['MB_PUBLISHABLE_KEY'] ?? '';
 final _mailpit = _env['MB_MAILPIT_URL'] ?? '';
 final _skip = _url.isEmpty || _key.isEmpty || _mailpit.isEmpty
     ? 'Set MB_SUPABASE_URL, MB_PUBLISHABLE_KEY and MB_MAILPIT_URL (local stack only)'
-    : (Uri.parse(_url).host != '127.0.0.1' && Uri.parse(_url).host != 'localhost')
+    : (Uri.parse(_url).host != '127.0.0.1' &&
+          Uri.parse(_url).host != 'localhost')
     ? 'Only runs against a local stack'
     : false;
 
@@ -51,28 +53,35 @@ class _Device {
   final AccountScope scope;
   final String platform;
   late final sessions = ListeningSessionRepository(env.database, scope: scope);
-  late final presets = AudioPresetRepository(env.database, env.settings, scope: scope);
+  late final presets = AudioPresetRepository(
+    env.database,
+    env.settings,
+    scope: scope,
+  );
   late final playlists = PlaylistRepository(env.database, scope: scope);
   late final data = AccountDataRepository(env.database);
   late final devices = DeviceIdentityStore(env.settings, platform: platform);
   var revoked = 0;
   var expired = 0;
-  late final sync = CloudSyncService(
-    cloud: cloud,
-    data: data,
-    settings: env.settings,
-    devices: devices,
-    debounce: const Duration(days: 1),
-    periodic: const Duration(days: 1),
-  )
-    ..onDeviceRevoked = (() => revoked++)
-    ..onSessionExpired = (() => expired++);
+  late final sync =
+      CloudSyncService(
+          cloud: cloud,
+          data: data,
+          settings: env.settings,
+          devices: devices,
+          debounce: const Duration(days: 1),
+          periodic: const Duration(days: 1),
+        )
+        ..onDeviceRevoked = (() => revoked++)
+        ..onSessionExpired = (() => expired++);
 
   static Future<_Device> create(String platform) async {
     // Each device needs its own database file (in-memory databases are
     // shared within one process).
     final folder = await Directory.systemTemp.createTemp('mb_device_');
-    final env = await TestEnv.create(databasePath: '${folder.path}/$platform.db');
+    final env = await TestEnv.create(
+      databasePath: '${folder.path}/$platform.db',
+    );
     final client = SupabaseClient(
       _url,
       _key,
@@ -81,8 +90,18 @@ class _Device {
         autoRefreshToken: false,
       ),
     );
-    final config = CloudConfig.resolve(environment: 'development', url: _url, publishableKey: _key);
-    return _Device._(env, client, supabaseCloudBackend(client, config), AccountScope(), platform);
+    final config = CloudConfig.resolve(
+      environment: 'development',
+      url: _url,
+      publishableKey: _key,
+    );
+    return _Device._(
+      env,
+      client,
+      supabaseCloudBackend(client, config),
+      AccountScope(),
+      platform,
+    );
   }
 
   Future<String> signIn(String email) async {
@@ -101,16 +120,28 @@ class _Device {
 Future<void> _confirm(String email) async {
   for (var i = 0; i < 40; i++) {
     final search = jsonDecode(
-      (await http.get(Uri.parse('$_mailpit/api/v1/search?query=${Uri.encodeQueryComponent('to:$email')}'))).body,
+      (await http.get(
+        Uri.parse(
+          '$_mailpit/api/v1/search?query=${Uri.encodeQueryComponent('to:$email')}',
+        ),
+      )).body,
     ) as Map<String, dynamic>;
     final messages = (search['messages'] as List).cast<Map<String, dynamic>>();
-    final message = messages.where((m) => '${m['Subject']}'.toLowerCase().contains('confirm')).firstOrNull;
+    final message = messages
+        .where((m) => '${m['Subject']}'.toLowerCase().contains('confirm'))
+        .firstOrNull;
     if (message != null) {
       final full = jsonDecode(
-        (await http.get(Uri.parse('$_mailpit/api/v1/message/${message['ID']}'))).body,
+        (await http.get(Uri.parse('$_mailpit/api/v1/message/${message['ID']}')))
+            .body,
       ) as Map<String, dynamic>;
-      final link = RegExp(r'(https?://\S+/auth/v1/verify\S+)').firstMatch('${full['Text']}')!.group(1)!;
-      final request = http.Request('GET', Uri.parse(link.replaceAll('&amp;', '&')))..followRedirects = false;
+      final link = RegExp(r'(https?://\S+/auth/v1/verify\S+)')
+          .firstMatch('${full['Text']}')!
+          .group(1)!;
+      final request = http.Request(
+        'GET',
+        Uri.parse(link.replaceAll('&amp;', '&')),
+      )..followRedirects = false;
       await (await http.Client().send(request)).stream.drain<void>();
       return;
     }
@@ -152,17 +183,34 @@ void main() {
     expect(outcome, SignUpOutcome.confirmationSent);
     await expectLater(
       anaPhone.cloud.auth.signIn(email: anaEmail, password: _password),
-      throwsA(isA<CloudFailure>().having((f) => f.code, 'code', CloudFailureCode.emailNotConfirmed)),
+      throwsA(
+        isA<CloudFailure>().having(
+          (f) => f.code,
+          'code',
+          CloudFailureCode.emailNotConfirmed,
+        ),
+      ),
     );
     await _confirm(anaEmail);
     ana = await anaPhone.signIn(anaEmail);
     await expectLater(
       anaPhone.cloud.auth.signIn(email: anaEmail, password: 'WrongPass99'),
-      throwsA(isA<CloudFailure>().having((f) => f.code, 'code', CloudFailureCode.invalidCredentials)),
+      throwsA(
+        isA<CloudFailure>().having(
+          (f) => f.code,
+          'code',
+          CloudFailureCode.invalidCredentials,
+        ),
+      ),
     );
     ana = await anaPhone.signIn(anaEmail);
 
-    await benPhone.cloud.auth.signUp(email: benEmail, password: _password, username: 'ben_$run', displayName: 'Ben');
+    await benPhone.cloud.auth.signUp(
+      email: benEmail,
+      password: _password,
+      username: 'ben_$run',
+      displayName: 'Ben',
+    );
     await _confirm(benEmail);
     await benPhone.signIn(benEmail);
   }, skip: _skip);
@@ -170,100 +218,148 @@ void main() {
   test('profile, username rules, preferences and picture', () async {
     final profile = await anaPhone.cloud.profiles.fetchProfile();
     expect(profile.username, 'ana_$run');
-    final updated = await anaPhone.cloud.profiles.updateProfile(displayName: 'Ana B.', username: 'ana_b_$run');
+    final updated = await anaPhone.cloud.profiles.updateProfile(
+      displayName: 'Ana B.',
+      username: 'ana_b_$run',
+    );
     expect(updated.displayName, 'Ana B.');
 
     await expectLater(
       benPhone.cloud.profiles.updateProfile(username: 'ana_b_$run'),
-      throwsA(isA<CloudFailure>().having((f) => f.code, 'code', CloudFailureCode.usernameTaken)),
+      throwsA(
+        isA<CloudFailure>().having(
+          (f) => f.code,
+          'code',
+          CloudFailureCode.usernameTaken,
+        ),
+      ),
     );
     await expectLater(
       benPhone.cloud.profiles.updateProfile(username: 'Not Valid!'),
-      throwsA(isA<CloudFailure>().having((f) => f.code, 'code', CloudFailureCode.invalidInput)),
+      throwsA(
+        isA<CloudFailure>().having(
+          (f) => f.code,
+          'code',
+          CloudFailureCode.invalidInput,
+        ),
+      ),
     );
 
     final prefs = await anaPhone.cloud.profiles.fetchPreferences();
-    final saved = await anaPhone.cloud.profiles.updatePreferences(prefs, listeningHistoryEnabled: true);
+    final saved = await anaPhone.cloud.profiles.updatePreferences(
+      prefs,
+      listeningHistoryEnabled: true,
+    );
     expect(saved.version, prefs.version + 1);
     await expectLater(
       anaPhone.cloud.profiles.updatePreferences(prefs, cloudSyncEnabled: false),
-      throwsA(isA<CloudFailure>().having((f) => f.code, 'code', CloudFailureCode.conflict)),
+      throwsA(
+        isA<CloudFailure>().having(
+          (f) => f.code,
+          'code',
+          CloudFailureCode.conflict,
+        ),
+      ),
     );
 
     // A 1x1 PNG.
-    final png = Uint8List.fromList(base64Decode(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-    ));
+    final png = Uint8List.fromList(
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      ),
+    );
     final withPicture = await anaPhone.cloud.profiles.uploadAvatar(png, 'png');
     expect(withPicture.avatarPath, startsWith('$ana/'));
-    final link = await anaPhone.cloud.profiles.avatarUrl(withPicture.avatarPath!);
+    final link = await anaPhone.cloud.profiles.avatarUrl(
+      withPicture.avatarPath!,
+    );
     expect((await http.get(Uri.parse(link!))).statusCode, 200);
     final without = await anaPhone.cloud.profiles.removeAvatar();
     expect(without.avatarPath, isNull);
   }, skip: _skip);
 
-  test('two devices sync presets, playlists and listening; others see nothing', () async {
-    final phone = anaPhone;
-    final start = DateTime.now().toUtc().subtract(const Duration(minutes: 30));
-    for (var i = 0; i < 3; i++) {
-      final at = start.add(Duration(minutes: i * 4));
-      await phone.sessions.finalize(ListeningSession(
-        id: 'phone-$run-$i',
-        trackId: null,
-        trackTitle: 'Song $i',
-        startedAt: at,
-        endedAt: at.add(const Duration(minutes: 3)),
-        status: ListeningSessionStatus.completed,
-        createdAt: at,
-        updatedAt: at.add(const Duration(minutes: 3)),
-        policyVersion: 1,
-        elapsed: const Duration(minutes: 3),
-        mediaDuration: const Duration(minutes: 3),
-        mediaContentPlayed: const Duration(minutes: 3),
-        uniqueContentPlayed: const Duration(minutes: 3),
-      ));
-    }
-    final preset = await phone.presets.create('Phone sound', AudioEffectSettings.original);
-    await phone.playlists.create('Road Trip');
+  test(
+    'two devices sync presets, playlists and listening; others see nothing',
+    () async {
+      final phone = anaPhone;
+      final start = DateTime.now().toUtc().subtract(
+        const Duration(minutes: 30),
+      );
+      for (var i = 0; i < 3; i++) {
+        final at = start.add(Duration(minutes: i * 4));
+        await phone.sessions.finalize(
+          ListeningSession(
+            id: 'phone-$run-$i',
+            trackId: null,
+            trackTitle: 'Song $i',
+            startedAt: at,
+            endedAt: at.add(const Duration(minutes: 3)),
+            status: ListeningSessionStatus.completed,
+            createdAt: at,
+            updatedAt: at.add(const Duration(minutes: 3)),
+            policyVersion: 1,
+            elapsed: const Duration(minutes: 3),
+            mediaDuration: const Duration(minutes: 3),
+            mediaContentPlayed: const Duration(minutes: 3),
+            uniqueContentPlayed: const Duration(minutes: 3),
+          ),
+        );
+      }
+      final preset = await phone.presets.create(
+        'Phone sound',
+        AudioEffectSettings.original,
+      );
+      await phone.playlists.create('Road Trip');
 
-    await phone.sync.start(ana);
-    final status = await phone.sync.syncNow();
-    expect(status.phase, SyncPhase.idle, reason: status.message);
-    expect(status.pending, 0);
-    expect(await phone.data.syncedListeningCount(ana), 3);
+      await phone.sync.start(ana);
+      final status = await phone.sync.syncNow();
+      expect(status.phase, SyncPhase.idle, reason: status.message);
+      expect(status.pending, 0);
+      expect(await phone.data.syncedListeningCount(ana), 3);
 
-    // The laptop signs in and gets the presets and playlists.
-    await anaLaptop.signIn(anaEmail);
-    await anaLaptop.sync.start(ana);
-    expect((await anaLaptop.sync.syncNow()).phase, SyncPhase.idle);
-    expect((await anaLaptop.presets.getCustom()).map((p) => p.name), contains('Phone sound'));
-    expect((await anaLaptop.playlists.getAll()).map((p) => p.name), contains('Road Trip'));
+      // The laptop signs in and gets the presets and playlists.
+      await anaLaptop.signIn(anaEmail);
+      await anaLaptop.sync.start(ana);
+      expect((await anaLaptop.sync.syncNow()).phase, SyncPhase.idle);
+      expect(
+        (await anaLaptop.presets.getCustom()).map((p) => p.name),
+        contains('Phone sound'),
+      );
+      expect(
+        (await anaLaptop.playlists.getAll()).map((p) => p.name),
+        contains('Road Trip'),
+      );
 
-    // Edits and deletions travel back.
-    await anaLaptop.presets.rename(preset.id, 'Laptop sound');
-    await anaLaptop.sync.syncNow();
-    await phone.sync.syncNow();
-    expect((await phone.presets.getById(preset.id))!.name, 'Laptop sound');
-    await phone.presets.delete(preset.id);
-    await phone.sync.syncNow();
-    await anaLaptop.sync.syncNow();
-    expect(await anaLaptop.presets.getById(preset.id), isNull);
+      // Edits and deletions travel back.
+      await anaLaptop.presets.rename(preset.id, 'Laptop sound');
+      await anaLaptop.sync.syncNow();
+      await phone.sync.syncNow();
+      expect((await phone.presets.getById(preset.id))!.name, 'Laptop sound');
+      await phone.presets.delete(preset.id);
+      await phone.sync.syncNow();
+      await anaLaptop.sync.syncNow();
+      expect(await anaLaptop.presets.getById(preset.id), isNull);
 
-    // Both of Ana's devices are listed; Ben sees none of it.
-    final devices = await phone.cloud.devices.list();
-    expect(devices.map((d) => d.platform).toSet(), {'android', 'linux'});
-    await benPhone.sync.start(benPhone.scope.userId!);
-    await benPhone.sync.syncNow();
-    expect(await benPhone.presets.getCustom(), isEmpty);
-    expect(await benPhone.playlists.getAll(), isEmpty);
-    expect(await benPhone.cloud.devices.list(), hasLength(1));
-    final export = await benPhone.cloud.account.exportData();
-    expect(jsonEncode(export), isNot(contains(ana)));
-  }, skip: _skip);
+      // Both of Ana's devices are listed; Ben sees none of it.
+      final devices = await phone.cloud.devices.list();
+      expect(devices.map((d) => d.platform).toSet(), {'android', 'linux'});
+      await benPhone.sync.start(benPhone.scope.userId!);
+      await benPhone.sync.syncNow();
+      expect(await benPhone.presets.getCustom(), isEmpty);
+      expect(await benPhone.playlists.getAll(), isEmpty);
+      expect(await benPhone.cloud.devices.list(), hasLength(1));
+      final export = await benPhone.cloud.account.exportData();
+      expect(jsonEncode(export), isNot(contains(ana)));
+    },
+    skip: _skip,
+  );
 
   test('privacy: consent, clearing history and export', () async {
     await anaPhone.cloud.account.grantConsent(ConsentType.research, '2026-11');
-    expect(await anaPhone.cloud.account.activeConsents(), contains(ConsentType.research));
+    expect(
+      await anaPhone.cloud.account.activeConsents(),
+      contains(ConsentType.research),
+    );
     await anaPhone.cloud.account.revokeConsent(ConsentType.research);
     expect(await anaPhone.cloud.account.activeConsents(), isEmpty);
 
@@ -279,21 +375,23 @@ void main() {
     await anaPhone.cloud.devices.revoke(laptopId);
     // The laptop finds out the next time it talks to the sync service.
     final at = DateTime.now().toUtc().subtract(const Duration(minutes: 5));
-    await anaLaptop.sessions.finalize(ListeningSession(
-      id: 'laptop-$run',
-      trackId: null,
-      trackTitle: 'Laptop song',
-      startedAt: at,
-      endedAt: at.add(const Duration(minutes: 3)),
-      status: ListeningSessionStatus.completed,
-      createdAt: at,
-      updatedAt: at.add(const Duration(minutes: 3)),
-      policyVersion: 1,
-      elapsed: const Duration(minutes: 3),
-      mediaDuration: const Duration(minutes: 3),
-      mediaContentPlayed: const Duration(minutes: 3),
-      uniqueContentPlayed: const Duration(minutes: 3),
-    ));
+    await anaLaptop.sessions.finalize(
+      ListeningSession(
+        id: 'laptop-$run',
+        trackId: null,
+        trackTitle: 'Laptop song',
+        startedAt: at,
+        endedAt: at.add(const Duration(minutes: 3)),
+        status: ListeningSessionStatus.completed,
+        createdAt: at,
+        updatedAt: at.add(const Duration(minutes: 3)),
+        policyVersion: 1,
+        elapsed: const Duration(minutes: 3),
+        mediaDuration: const Duration(minutes: 3),
+        mediaContentPlayed: const Duration(minutes: 3),
+        uniqueContentPlayed: const Duration(minutes: 3),
+      ),
+    );
     final status = await anaLaptop.sync.syncNow();
     expect(status.phase, SyncPhase.error);
     // Its server session is gone, so the server refuses it outright and the
@@ -310,13 +408,25 @@ void main() {
   test('account deletion needs the password and removes the account', () async {
     await expectLater(
       anaPhone.cloud.auth.reauthenticate('WrongPass99'),
-      throwsA(isA<CloudFailure>().having((f) => f.code, 'code', CloudFailureCode.invalidCredentials)),
+      throwsA(
+        isA<CloudFailure>().having(
+          (f) => f.code,
+          'code',
+          CloudFailureCode.invalidCredentials,
+        ),
+      ),
     );
     await anaPhone.cloud.auth.reauthenticate(_password);
     await anaPhone.cloud.account.deleteAccount();
     await expectLater(
       anaPhone.cloud.auth.signIn(email: anaEmail, password: _password),
-      throwsA(isA<CloudFailure>().having((f) => f.code, 'code', CloudFailureCode.invalidCredentials)),
+      throwsA(
+        isA<CloudFailure>().having(
+          (f) => f.code,
+          'code',
+          CloudFailureCode.invalidCredentials,
+        ),
+      ),
     );
     // Ben is unaffected.
     expect((await benPhone.cloud.profiles.fetchProfile()).username, 'ben_$run');

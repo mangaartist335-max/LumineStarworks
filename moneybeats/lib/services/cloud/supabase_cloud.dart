@@ -176,10 +176,10 @@ class SupabaseAuthRepository implements AuthRepository {
     if (_config.authRedirectUrl.isNotEmpty) return _config.authRedirectUrl;
     if (kIsWeb) {
       final page = Uri.base;
-      return page.replace(query: '', fragment: '').toString().replaceAll(
-        RegExp(r'[?#]+$'),
-        '',
-      );
+      return page
+          .replace(query: '', fragment: '')
+          .toString()
+          .replaceAll(RegExp(r'[?#]+$'), '');
     }
     return CloudConfig.appCallback;
   }
@@ -196,15 +196,14 @@ class SupabaseAuthRepository implements AuthRepository {
     final kind = switch (state.event) {
       AuthChangeEvent.signedIn ||
       AuthChangeEvent.initialSession ||
-      AuthChangeEvent.mfaChallengeVerified => user == null
-          ? AuthEventKind.signedOut
-          : AuthEventKind.signedIn,
+      AuthChangeEvent.mfaChallengeVerified =>
+        user == null ? AuthEventKind.signedOut : AuthEventKind.signedIn,
       AuthChangeEvent.passwordRecovery => AuthEventKind.passwordRecovery,
       AuthChangeEvent.tokenRefreshed => AuthEventKind.tokenRefreshed,
       AuthChangeEvent.userUpdated => AuthEventKind.userUpdated,
+      AuthChangeEvent.signedOut ||
       // ignore: deprecated_member_use
-      AuthChangeEvent.signedOut || AuthChangeEvent.userDeleted =>
-        AuthEventKind.signedOut,
+      AuthChangeEvent.userDeleted => AuthEventKind.signedOut,
     };
     return AuthEvent(kind, user == null ? null : _user(user));
   });
@@ -271,7 +270,9 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> reauthenticate(String password) => _guard(() async {
     final email = _auth.currentUser?.email;
-    if (email == null) throw const CloudFailure(CloudFailureCode.sessionExpired);
+    if (email == null) {
+      throw const CloudFailure(CloudFailureCode.sessionExpired);
+    }
     await _auth.signInWithPassword(email: email, password: password);
   });
 
@@ -385,9 +386,8 @@ class SupabaseProfileRepository implements RemoteProfileRepository {
   });
 
   @override
-  Future<String?> avatarUrl(String path) => _guard(
-    () => _client.storage.from('avatars').createSignedUrl(path, 3600),
-  );
+  Future<String?> avatarUrl(String path) =>
+      _guard(() => _client.storage.from('avatars').createSignedUrl(path, 3600));
 
   @override
   Future<CloudPreferences> fetchPreferences() => _guard(() async {
@@ -604,7 +604,9 @@ class SupabaseAccountRepository implements RemoteAccountRepository {
   Future<Map<String, dynamic>> exportData() => _guard(() async {
     final res = await _client.functions.invoke('export-data', body: const {});
     final data = res.data;
-    if (data is! Map) throw const CloudFailure(CloudFailureCode.serverUnavailable);
+    if (data is! Map) {
+      throw const CloudFailure(CloudFailureCode.serverUnavailable);
+    }
     return data.cast<String, dynamic>();
   });
 

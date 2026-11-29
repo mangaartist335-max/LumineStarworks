@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:moneybeats/features/account/account_widgets.dart';
 import 'package:moneybeats/core/constants/layout.dart';
 import 'package:moneybeats/core/navigation.dart';
 import 'package:moneybeats/core/providers.dart';
@@ -26,7 +27,18 @@ class WalletScreen extends ConsumerWidget {
             AppSpacing.xxl,
           ),
           children: [
-            Text('Wallet', style: theme.textTheme.headlineSmall),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Wallet', style: theme.textTheme.headlineSmall),
+                ),
+                IconButton(
+                  tooltip: 'Your profile',
+                  onPressed: () => AppNav.openProfile(context, ref),
+                  icon: const AccountAvatar(size: 30),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.xl),
             Container(
               padding: const EdgeInsets.all(AppSpacing.xl),
@@ -122,9 +134,10 @@ class WalletScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              "We're building a way for MoneyBeats to reward you for the music you love. "
-              'When it launches, your balance will show up right here. '
-              'There is nothing to set up yet, so just keep enjoying your music.',
+              "Rewards aren't active yet. We're building a way for MoneyBeats "
+              'to reward you for the music you love, funded by our partners. '
+              "Until it launches, listening doesn't change these numbers and "
+              "there's nothing to set up, so just keep enjoying your music.",
               style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
             ),
             const SizedBox(height: AppSpacing.xl),

@@ -65,7 +65,8 @@ class CloudFailure implements Exception {
   String get message => detail ?? code.message;
 
   @override
-  String toString() => 'CloudFailure(${code.name}${detail == null ? '' : ': $detail'})';
+  String toString() =>
+      'CloudFailure(${code.name}${detail == null ? '' : ': $detail'})';
 }
 
 @immutable
@@ -337,10 +338,7 @@ class RemoteDeletion {
 /// Everything that changed in the cloud for one record type.
 @immutable
 class RemoteChanges {
-  const RemoteChanges({
-    this.records = const [],
-    this.deletions = const [],
-  });
+  const RemoteChanges({this.records = const [], this.deletions = const []});
 
   final List<RemoteRecord> records;
   final List<RemoteDeletion> deletions;

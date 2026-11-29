@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:moneybeats/features/account/account_widgets.dart';
 import 'package:moneybeats/core/constants/layout.dart';
 import 'package:moneybeats/core/navigation.dart';
 import 'package:moneybeats/core/providers.dart';
@@ -128,6 +129,11 @@ class HomeScreen extends ConsumerWidget {
                       tooltip: 'Import music',
                       onPressed: () => startImport(context, ref),
                       icon: const Icon(Icons.add_circle_outline_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Your profile',
+                      onPressed: () => AppNav.openProfile(context, ref),
+                      icon: const AccountAvatar(size: 30),
                     ),
                   ],
                 ),

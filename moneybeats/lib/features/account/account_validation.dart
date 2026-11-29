@@ -57,7 +57,7 @@ abstract final class AccountValidation {
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
-    if (base.length >= 3) return base.length > 24 ? base.substring(0, 24) : base;
-    return 'listener';
+    if (base.length < 3) return 'listener';
+    return base.length > 24 ? base.substring(0, 24) : base;
   }
 }

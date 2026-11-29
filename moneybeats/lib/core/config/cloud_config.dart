@@ -61,10 +61,12 @@ class CloudConfig {
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
       return off('SUPABASE_URL is not a valid address.');
     }
-    final local = uri.host == 'localhost' ||
+    final local =
+        uri.host == 'localhost' ||
         uri.host == '127.0.0.1' ||
         uri.host == '10.0.2.2';
-    if (uri.scheme != 'https' && !(local && env == CloudEnvironment.development)) {
+    if (uri.scheme != 'https' &&
+        !(local && env == CloudEnvironment.development)) {
       return off('The cloud address must use HTTPS outside local development.');
     }
     if (isPrivilegedKey(key)) {

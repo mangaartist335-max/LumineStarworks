@@ -1,3 +1,4 @@
+import 'package:moneybeats/features/account/profile_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:moneybeats/core/constants/layout.dart';
@@ -122,6 +123,14 @@ abstract final class AppNav {
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
     final shell = ref.read(shellControllerProvider);
     if (shell.tab != AppTab.activity) shell.selectTab(AppTab.activity);
+  }
+
+  /// Opens the profile in the current tab (closing Now Playing if open).
+  static void openProfile(BuildContext context, WidgetRef ref) {
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    ref
+        .read(shellControllerProvider)
+        .push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
   }
 
   static Future<void> openNowPlaying(BuildContext context) {

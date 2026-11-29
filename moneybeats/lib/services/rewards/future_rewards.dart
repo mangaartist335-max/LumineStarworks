@@ -95,8 +95,9 @@ class InactiveEligibilityService implements RewardEligibilityService {
   const InactiveEligibilityService();
 
   @override
-  Future<RewardEligibilityResult?> checkEligibility(String submissionId) async =>
-      null;
+  Future<RewardEligibilityResult?> checkEligibility(
+    String submissionId,
+  ) async => null;
 }
 
 class DisabledRewardAuthorization implements RewardAuthorizationService {
@@ -106,9 +107,8 @@ class DisabledRewardAuthorization implements RewardAuthorizationService {
   Future<Money> authorize(
     String submissionId, {
     required String campaignId,
-  }) async => throw const RewardsUnavailable(
-    RewardsUnavailableReason.rewardsNotActive,
-  );
+  }) async =>
+      throw const RewardsUnavailable(RewardsUnavailableReason.rewardsNotActive);
 }
 
 /// Always $0.00: there is no ledger in Phase 4, and listening never changes
@@ -128,5 +128,7 @@ class DisabledPayoutService implements PayoutService {
 
   @override
   Future<void> requestPayout(Money amount) async =>
-      throw const RewardsUnavailable(RewardsUnavailableReason.payoutsNotAvailable);
+      throw const RewardsUnavailable(
+        RewardsUnavailableReason.payoutsNotAvailable,
+      );
 }

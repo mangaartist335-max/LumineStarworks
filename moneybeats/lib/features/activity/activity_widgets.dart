@@ -150,10 +150,15 @@ class _ComparisonLine extends StatelessWidget {
           : 'Keep it going, every song counts';
       icon = Icons.music_note_rounded;
     } else {
-      // Include the live session in the comparison too.
-      final base = stored / (1 + change);
-      final adjusted = base <= 0 ? 0.0 : total.inMilliseconds / base - 1;
-      final percent = (adjusted * 100).round();
+      // Include the live session in the comparison too. When the period
+      // had no stored listening (change == -100%), the usual amount can't
+      // be recovered from it, so the stored change is used as it is.
+      final denominator = 1 + change;
+      final base = denominator > 0 ? stored / denominator : double.nan;
+      final adjusted = base.isFinite && base > 0
+          ? total.inMilliseconds / base - 1
+          : change;
+      final percent = adjusted.isFinite ? (adjusted * 100).round() : 0;
       if (percent.abs() < 3) {
         text = 'Right on $label';
         icon = Icons.horizontal_rule_rounded;
