@@ -4,8 +4,9 @@
 
 A premium offline music player for Android, iOS, Windows and the web, built with Flutter.
 MoneyBeats will one day reward you for the music you listen to. Right now it's
-a fast, beautiful player for your own MP3s, with no internet, accounts or
-external services needed.
+a fast, beautiful player for your own MP3s that needs no internet. Accounts
+are optional: they sync your presets, playlists and listening stats across
+devices, and your music files never leave your device.
 
 - **Phase 1** built the foundation: the library, importing, the player, the queue,
   background playback and the Wallet placeholder.
@@ -16,6 +17,12 @@ external services needed.
   - an Activity dashboard with streaks and statistics
   - listening history
   - the groundwork for future rewards (nothing is paid yet)
+- **Phase 4** adds **accounts and a secure cloud backend** (Supabase):
+  - sign-up with email confirmation, sign-in, password recovery and secure sessions
+  - guest mode that keeps everything working without an account
+  - a profile dashboard, connected devices, privacy controls and account deletion
+  - offline-first sync of presets, playlists and listening summaries
+  - server-side checks of listening records (rewards stay off: $0.00)
 - **On the web too:** the same app runs in the browser at **`/moneybeats`** on the
   website's Vercel deployment. Import your own MP3s and they stay in your browser.
 
@@ -348,6 +355,79 @@ doesn't have it.
 - Real rewards need a trusted backend with confirmed funding, server-side
   validation and payment infrastructure.
 
+## Phase 4: accounts and the cloud backend
+
+Accounts are optional. Everything from Phases 1 to 3 works for guests, offline,
+exactly as before. With an account, MoneyBeats syncs your Studio presets,
+playlists (as song references) and listening summaries across your devices.
+Your music files never leave the device they were imported on.
+
+| Sign-up | Profile, devices and privacy |
+| --- | --- |
+| ![Welcome, create account, check your inbox](docs/screenshots/phase4_sign_up.png) | ![Profile, connected devices, privacy and data](docs/screenshots/phase4_profile.png) |
+
+![Guest profile and a friendly sign-in error](docs/screenshots/phase4_guest_and_sign_in.png)
+
+*Screenshots from the web build signed in to a local Supabase stack, taken by
+`tool/web_account_e2e.js`.*
+
+**What's included**
+
+- **Sign-in flow:** welcome, create account (a username is suggested from
+  your name), check your inbox, sign in, forgot password, and choose a new
+  password from the reset link. Friendly validation, progress on every
+  button, and repeat taps are ignored.
+- **Email confirmation** is required, and email links come back to the app
+  (`moneybeats://auth-callback`) or the web page securely (PKCE).
+- **Secure sessions** in the platform's secure storage (Keystore, Keychain,
+  Credential Manager, the Linux secret service). Sessions refresh by
+  themselves; sign-out ends them on the server.
+- **Guest mode:** import, play, playlists, the Studio, presets and stats all
+  work without an account. After signing in, MoneyBeats asks once whether to
+  link this device's guest data to the account. Nothing is ever moved
+  between different accounts, and linked guest history is marked so it can
+  never count towards rewards.
+- **Profile dashboard** (from the mockup): picture, name, @username, Email
+  verified, real stats (songs completed, listening time, streak), cloud sync
+  status, account settings, Wallet and the $0.00 balance.
+- **Personal information:** picture (private, PNG/JPEG/WebP up to 2 MB),
+  display name, username (checked on the server), email change.
+- **Password and security:** change your password (asks for the current one).
+  Google and Apple sign-in are prepared but not switched on yet.
+- **Connected devices:** every install you're signed in on, "This device",
+  first connection and last activity. Removing a device stops its sync at
+  once and ends its server session.
+- **Privacy and data:** what's kept and why, sync switches (enforced on the
+  server too), local history recording, optional research participation,
+  download my data, remove my cloud listening history, remove my picture,
+  and delete my account (password confirmation, keep-or-remove-music choice).
+- **Offline-first sync:** SQLite stays the source of truth. Changes sync in
+  the background with retries and backoff, idempotent uploads, version-based
+  conflict detection (newest change wins) and deletion markers so old devices
+  can't bring deleted things back. Playlists on another device show the songs
+  that aren't there yet.
+- **Server-side checks:** listening summaries are treated as untrusted. The
+  server stores them as sent and records its own assessment (accepted,
+  flagged or rejected, with reason codes). Nothing is financially eligible in
+  Phase 4; a database constraint guarantees it.
+- **Future rewards interfaces** (`CommercialCampaignService`,
+  `RewardEligibilityService`, `RewardAuthorizationService`, `WalletRepository`,
+  `PayoutService`), all inactive. The $5–$10 target is configurable, in
+  integer cents, and depends on verified funding.
+
+**The full backend guide** (setup, environments, schema, Row Level Security,
+Edge Functions, sync design, privacy, deletion, limitations and test results)
+is in [docs/BACKEND.md](docs/BACKEND.md). What must be decided before a public
+release is in [docs/PRIVACY_AND_RETENTION.md](docs/PRIVACY_AND_RETENTION.md).
+
+**Connecting a real backend:** no hosted Supabase project exists yet, so the
+published builds run with accounts switched off (the profile says so). The
+project owner creates staging and production projects, applies the
+migrations and functions, and builds with the publishable key:
+`flutter build ... --dart-define-from-file=config/env/production.json`. The
+steps are in [docs/BACKEND.md](docs/BACKEND.md#connect-a-hosted-project-project-owner).
+Secret keys never go into the app; it refuses them.
+
 ## The web version
 
 The whole app also runs in the browser, published with the website on Vercel at
@@ -409,6 +489,22 @@ The script runs 43 checks:
 - **Listening Activity:** a song played to its end counts as completed on the
   Activity tab and appears in Listening history.
 
+**Testing accounts in a browser** (against the local Supabase stack):
+
+```bash
+cd moneybeats
+supabase start && supabase functions serve        # in another terminal
+flutter build web --release --base-href /moneybeats/ --no-web-resources-cdn \
+  --dart-define-from-file=config/env/development.json -o /tmp/mb-web/moneybeats
+(cd /tmp/mb-web && python3 -m http.server 8090 --bind 127.0.0.1) &
+node tool/web_account_e2e.js http://127.0.0.1:8090/moneybeats/ http://127.0.0.1:54324
+```
+
+It signs up, confirms the email from the local inbox, checks the profile,
+edits it, opens Connected devices and Privacy and data, reloads, signs out
+and signs back in (21 checks). The published `/moneybeats` build has no
+cloud settings, so accounts stay off there until a real project exists.
+
 ---
 
 ## Tech stack
@@ -429,8 +525,12 @@ The script runs 43 checks:
 | Tags and artwork | `audio_metadata_reader` (pure Dart) | 1.8 |
 | Storage | `sqflite` (mobile), `sqflite_common_ffi` (desktop) | 2.4 |
 | Web storage and database | IndexedDB (`package:web`) and sql.js (SQLite in WebAssembly) through sqflite's own interface | 1.1 / 1.13 |
+| Accounts and cloud | `supabase_flutter` (Auth, Postgres, Storage, Edge Functions) | 2.18.3 |
+| Session storage | `flutter_secure_storage` | 11.2 |
+| Backend | Supabase (Postgres 17, Auth, Storage, Deno Edge Functions), CLI 3.4 | – |
 
-No Spotify or SoundCloud APIs, no network calls, no sign-in.
+No Spotify or SoundCloud APIs and no advertising or tracking SDKs. Without
+cloud settings in the build, there are no network calls at all.
 
 **About the vendored desktop backend:** the audio engine is still the same
 `just_audio` player from Phase 1, nothing was replaced. On Windows and Linux,
@@ -487,7 +587,12 @@ flutter run -d linux --dart-define=MONEYBEATS_SEED_DIR=/path/to/mp3s
 
 ```bash
 flutter analyze
-flutter test                     # 142 unit and widget tests
+flutter test                     # 168 unit and widget tests (6 more run against a local Supabase stack)
+
+# Phase 4 backend (needs Docker): see docs/BACKEND.md
+supabase start && supabase functions serve
+./tool/backend_test.sh           # 78 database + 10 function + 12 end-to-end tests
+./tool/cloud_app_test.sh         # the app's cloud code against the stack (6 tests)
 ```
 
 The unit tests use real MP3 fixtures (`test/fixtures`) with ID3 tags and embedded
@@ -719,7 +824,32 @@ moneybeats/
 **Checked in the development environment:**
 
 - `flutter analyze`: no issues
-- `flutter test`: **142** unit and widget tests passing
+- `flutter test`: **168** unit and widget tests passing (Phase 4 added 17 sync
+  tests and 7 account-screen tests)
+- Phase 4 backend, all against a local Supabase stack:
+  - 78 database tests (pgTAP) with two accounts: Row Level Security, grants,
+    assessment rules, versions, tombstones, rate limits, account deletion
+  - 10 Edge Function unit tests and 12 end-to-end tests (real email
+    confirmation through Mailpit, cross-account checks, device removal
+    ending sessions, export, deletion)
+  - 6 tests of the app's own Supabase code and sync engine (two accounts,
+    two devices)
+  - 21 browser checks of the account screens (`tool/web_account_e2e.js`):
+    sign-up, email link, profile, edits, devices, privacy, reload, sign-out
+    and sign-in
+- Phase 4 builds: the Android release APK and the Linux desktop build both
+  build (on this restricted build machine with `MONEYBEATS_OFFLINE_BUILD=1`,
+  see `android/build.gradle.kts`).
+- Re-run after Phase 4 on Linux with the real engine: `playback_test` and
+  `studio_audio_test` pass. `listening_test`'s real-time checks currently fail
+  on this machine because its virtual audio sink plays slow (a 6.0 s clip takes
+  7.9 s even with `paplay`). The Phase 3 checkpoint fails the same way on it,
+  so this is the machine, not Phase 4; those checks passed five runs in a row
+  during Phase 3, and the listening rules stay covered by the
+  controlled-clock unit tests.
+- Phase 4 still needs real devices and a hosted project: email links opening
+  the Android and iOS apps, Keystore and Keychain on devices, a hosted
+  project's email delivery and redirects
 - `integration_test/listening_test.dart`: passing on Linux with the real engine
   (libmpv) and a real stopwatch, five runs in a row:
 
@@ -912,7 +1042,12 @@ Swap in a new source file and re-run the script to rebrand everything at once.
 - **Next for Listening Activity:**
   - Confirm background tracking on Android and iOS devices: screen off, lock
     screen, Bluetooth, calls.
-  - Add optional consent controls before any commercial research.
+- **Next for accounts:**
+  - Create the staging and production Supabase projects, set up email
+    delivery and redirect URLs, and deploy the migrations and functions.
+  - Try sign-up links and password reset on real Android and iOS phones.
+  - Switch on Google and Apple sign-in once their credentials exist.
+  - Publish the privacy policy and a public account-deletion page.
 - **Rewards (when funded):**
   - a trusted backend for campaigns
   - server-side validation of listening sessions (the integrity notes and

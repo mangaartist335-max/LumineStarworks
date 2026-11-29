@@ -50,3 +50,6 @@ app.*.map.json
 # Real build configuration (only the *.example.json files are committed)
 /config/env/*.json
 !/config/env/*.example.json
+
+# Gradle reports
+/android/build/
