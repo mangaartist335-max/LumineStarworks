@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- Accounts and cloud sync. Music playback never needs the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Background playback with lock-screen and notification controls. -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
@@ -32,6 +34,14 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Account email links (confirmation, password reset) come back
+                 to the app at moneybeats://auth-callback. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="moneybeats" android:host="auth-callback" />
             </intent-filter>
         </activity>
         <!-- Background audio service used by just_audio_background / audio_service. -->

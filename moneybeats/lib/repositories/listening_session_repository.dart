@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:moneybeats/models/listening.dart';
 import 'package:moneybeats/repositories/app_database.dart';
+import 'package:moneybeats/services/cloud/account_scope.dart';
 import 'package:moneybeats/services/listening/coverage_map.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -70,9 +71,11 @@ enum HistoryFilter { all, completed, skipped }
 enum HistorySort { mostRecent, longestListening }
 
 class ListeningSessionRepository {
-  ListeningSessionRepository(this._database);
+  ListeningSessionRepository(this._database, {AccountScope? scope})
+    : _scope = scope ?? AccountScope();
 
   final AppDatabase _database;
+  final AccountScope _scope;
   Database get _db => _database.db;
 
   static const _openStatuses =
@@ -85,6 +88,14 @@ class ListeningSessionRepository {
   void _notify() => _database.notify(DataChange.listening);
 
   // ------------------------------------------------------------- writing
+
+  /// A new row also records who it belongs to (set once, never changed by
+  /// later updates).
+  Map<String, Object?> _insertRow(ListeningSession s) => {
+    ..._toRow(s),
+    'owner_user_id': _scope.userId,
+    'origin': _scope.origin,
+  };
 
   Map<String, Object?> _toRow(ListeningSession s) => {
     'session_id': s.id,
@@ -163,7 +174,7 @@ class ListeningSessionRepository {
     await _db.transaction((txn) async {
       final existing = await _statusOf(txn, session.id);
       if (existing == null) {
-        await txn.insert('listening_sessions', _toRow(session));
+        await txn.insert('listening_sessions', _insertRow(session));
       } else if (existing.isOpen) {
         await txn.update(
           'listening_sessions',
@@ -182,7 +193,7 @@ class ListeningSessionRepository {
       final existing = await _statusOf(txn, session.id);
       if (existing != null && existing.isFinal) return false;
       if (existing == null) {
-        await txn.insert('listening_sessions', _toRow(session));
+        await txn.insert('listening_sessions', _insertRow(session));
       } else {
         await txn.update(
           'listening_sessions',

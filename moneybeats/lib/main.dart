@@ -9,11 +9,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart'
     show AndroidEqualizer, AudioPipeline;
 import 'package:material_ui/material_ui.dart';
+import 'package:moneybeats/core/config/cloud_config.dart';
 import 'package:moneybeats/core/constants/app_constants.dart';
 import 'package:moneybeats/core/providers.dart';
 import 'package:moneybeats/core/theme/app_colors.dart';
 import 'package:moneybeats/core/theme/app_theme.dart';
 import 'package:moneybeats/core/utilities/platform_capabilities.dart';
+import 'package:moneybeats/features/account/account_controller.dart';
 import 'package:moneybeats/features/library/import_controller.dart';
 import 'package:moneybeats/features/library/library_providers.dart';
 import 'package:moneybeats/features/player/playback_coordinator.dart';
@@ -22,6 +24,9 @@ import 'package:moneybeats/platform/platform_audio.dart';
 import 'package:moneybeats/repositories/app_database.dart';
 import 'package:moneybeats/services/android_audio_processor.dart';
 import 'package:moneybeats/services/audio_service.dart';
+import 'package:moneybeats/services/cloud/cloud_backend.dart';
+import 'package:moneybeats/services/cloud/secure_session_storage.dart';
+import 'package:moneybeats/services/cloud/supabase_cloud.dart';
 import 'package:moneybeats/services/import_service.dart';
 import 'package:moneybeats/services/mpv_audio_processor.dart';
 import 'package:moneybeats/services/platform_audio_processor.dart';
@@ -29,6 +34,7 @@ import 'package:moneybeats/services/storage_service.dart';
 import 'package:moneybeats/services/waveform_service.dart';
 import 'package:moneybeats/widgets/app_shell.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -101,8 +107,15 @@ Future<void> main() async {
         : null,
   );
 
+  // Accounts and cloud sync, when this build is configured for them. The
+  // app never waits on the network to play music.
+  final cloudConfig = CloudConfig.fromEnvironment();
+  final cloud = await _startCloud(cloudConfig);
+
   final container = ProviderContainer(
     overrides: [
+      cloudConfigProvider.overrideWithValue(cloudConfig),
+      cloudBackendProvider.overrideWithValue(cloud),
       appDatabaseProvider.overrideWithValue(database),
       storageServiceProvider.overrideWithValue(storage),
       audioPlayerServiceProvider.overrideWithValue(audio),
@@ -122,6 +135,31 @@ Future<void> main() async {
 
   if (!kIsWeb && AppConstants.seedDirectory.isNotEmpty) {
     unawaited(_seedLibrary(container, AppConstants.seedDirectory));
+  }
+}
+
+/// Connects to Supabase with the session kept in secure storage. Returns
+/// null (and the app runs offline, as before) when the build has no cloud
+/// settings or anything goes wrong.
+Future<CloudBackend?> _startCloud(CloudConfig config) async {
+  if (config.problem != null) {
+    debugPrint('Accounts are off: ${config.problem}');
+  }
+  if (!config.isConfigured) return null;
+  try {
+    await sb.Supabase.initialize(
+      url: config.url,
+      publishableKey: config.publishableKey,
+      authOptions: sb.FlutterAuthClientOptions(
+        authFlowType: sb.AuthFlowType.pkce,
+        localStorage: SecureSessionStorage(),
+        pkceAsyncStorage: SecurePkceStorage(),
+      ),
+    ).timeout(const Duration(seconds: 10));
+    return supabaseCloudBackend(sb.Supabase.instance.client, config);
+  } catch (e) {
+    debugPrint('The cloud could not start (${e.runtimeType}); running offline.');
+    return null;
   }
 }
 
@@ -155,6 +193,8 @@ class MoneyBeatsApp extends ConsumerWidget {
     ref.watch(playbackCoordinatorProvider);
     // Restores and applies the saved Studio sound from the first song.
     ref.watch(audioEffectsServiceProvider);
+    // Restores the signed-in account (if any) and starts syncing.
+    ref.watch(accountControllerProvider.select((s) => s.status));
 
     return MaterialApp(
       title: AppConstants.appName,

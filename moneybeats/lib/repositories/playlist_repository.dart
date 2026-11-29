@@ -1,12 +1,17 @@
 import 'package:moneybeats/models/playlist.dart';
 import 'package:moneybeats/repositories/app_database.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:moneybeats/services/cloud/account_scope.dart';
+import 'package:moneybeats/services/sync/sync_journal.dart';
 import 'package:uuid/uuid.dart';
 
 /// Creates, edits and orders playlists.
 class PlaylistRepository {
-  PlaylistRepository(this._database, {Uuid? uuid})
-    : _uuid = uuid ?? const Uuid();
+  PlaylistRepository(this._database, {Uuid? uuid, AccountScope? scope})
+    : _uuid = uuid ?? const Uuid(),
+      _scope = scope ?? AccountScope();
+
+  final AccountScope _scope;
 
   final AppDatabase _database;
   final Uuid _uuid;
@@ -61,6 +66,7 @@ class PlaylistRepository {
         'name': playlist.name,
         'created_at': now.millisecondsSinceEpoch,
         'updated_at': now.millisecondsSinceEpoch,
+        'owner_user_id': _scope.userId,
       });
       await _appendInTxn(txn, playlist.id, trackIds, now);
     });
@@ -82,7 +88,11 @@ class PlaylistRepository {
   }
 
   Future<void> delete(String playlistId) async {
-    await _db.delete('playlists', where: 'id = ?', whereArgs: [playlistId]);
+    await _db.transaction((txn) async {
+      // A synced playlist leaves a note so the deletion reaches the cloud.
+      await SyncJournal.recordDeletion(txn, SyncRecordType.playlist, playlistId);
+      await txn.delete('playlists', where: 'id = ?', whereArgs: [playlistId]);
+    });
     _database.notify(DataChange.playlists);
   }
 

@@ -64,6 +64,16 @@ class SettingsRepository {
     'value': value,
   }, conflictAlgorithm: ConflictAlgorithm.replace);
 
+  Future<void> remove(String key) =>
+      _db.delete('settings', where: 'key = ?', whereArgs: [key]);
+
+  Future<bool> getBool(String key, {required bool fallback}) async {
+    final value = await getString(key);
+    return value == null ? fallback : value == 'true';
+  }
+
+  Future<void> setBool(String key, bool value) => setString(key, '$value');
+
   Future<double?> getVolume() async =>
       double.tryParse(await getString(_volumeKey) ?? '');
   Future<void> setVolume(double volume) =>

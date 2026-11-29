@@ -146,6 +146,17 @@ void main() {
           await db.execute(
             'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
           );
+          // Phase 1 playlists (part of every real v1 database).
+          await db.execute(
+            'CREATE TABLE playlists (id TEXT PRIMARY KEY, name TEXT NOT NULL, '
+            'created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)',
+          );
+          await db.execute(
+            'CREATE TABLE playlist_tracks (playlist_id TEXT NOT NULL '
+            'REFERENCES playlists(id) ON DELETE CASCADE, track_id TEXT NOT NULL '
+            'REFERENCES tracks(id) ON DELETE CASCADE, position INTEGER NOT NULL, '
+            'added_at INTEGER NOT NULL, PRIMARY KEY (playlist_id, track_id))',
+          );
           await db.insert('tracks', {
             'id': 'kept',
             'file_name': 'kept.mp3',

@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Real build configuration (only the *.example.json files are committed)
+/config/env/*.json
+!/config/env/*.example.json

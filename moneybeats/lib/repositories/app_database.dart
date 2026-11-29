@@ -17,7 +17,10 @@ class AppDatabase {
   /// v2: audio presets, per-track presets, media time in listening sessions.
   /// v3: listening intelligence: sessions with coverage and status, events
   ///     and daily statistics (Phase 3). Earlier sessions are carried over.
-  static const schemaVersion = 3;
+  /// v4: accounts and cloud sync (Phase 4): record ownership, the sync
+  ///     queue and state, and playlist songs that aren't on this device.
+  ///     Everything that already exists stays a guest record.
+  static const schemaVersion = 4;
 
   Stream<DataChange> get changes => _changes.stream;
 
@@ -41,6 +44,7 @@ class AppDatabase {
           _createSchema(batch);
           _createV2(batch);
           _upgradeToV3(batch);
+          _upgradeToV4(batch);
           await batch.commit(noResult: true);
         },
         onUpgrade: (db, from, to) async {
@@ -53,6 +57,7 @@ class AppDatabase {
             );
           }
           if (from < 3) _upgradeToV3(batch);
+          if (from < 4) _upgradeToV4(batch);
           await batch.commit(noResult: true);
         },
       ),
@@ -286,6 +291,81 @@ class AppDatabase {
         FROM listening_sessions
         GROUP BY local_day
       ''');
+  }
+
+  /// Phase 4: accounts and sync. Only adds columns and tables.
+  static void _upgradeToV4(Batch batch) {
+    // Who a record belongs to. NULL means it was made as a guest, which is
+    // what every record from before Phase 4 is.
+    batch
+      ..execute('ALTER TABLE listening_sessions ADD COLUMN owner_user_id TEXT')
+      ..execute(
+        "ALTER TABLE listening_sessions ADD COLUMN origin TEXT NOT NULL DEFAULT 'guest'",
+      )
+      // The server's answer once uploaded: stored / duplicate / cleared.
+      ..execute('ALTER TABLE listening_sessions ADD COLUMN cloud_status TEXT')
+      ..execute(
+        'ALTER TABLE listening_sessions ADD COLUMN cloud_submission_id TEXT',
+      )
+      // The server's assessment: accepted / flagged / rejected.
+      ..execute(
+        'ALTER TABLE listening_sessions ADD COLUMN cloud_assessment TEXT',
+      )
+      ..execute(
+        'ALTER TABLE listening_sessions ADD COLUMN cloud_synced_at INTEGER',
+      )
+      ..execute(
+        'CREATE INDEX idx_sessions_cloud ON listening_sessions(owner_user_id, cloud_status)',
+      )
+      ..execute('ALTER TABLE audio_presets ADD COLUMN owner_user_id TEXT')
+      ..execute('ALTER TABLE playlists ADD COLUMN owner_user_id TEXT');
+
+    // The cloud version each synced preset or playlist was last saved at,
+    // and the local change time that version matches.
+    batch.execute('''
+      CREATE TABLE sync_state (
+        owner_user_id TEXT NOT NULL,
+        record_type TEXT NOT NULL,
+        record_id TEXT NOT NULL,
+        remote_version INTEGER NOT NULL,
+        local_updated_at INTEGER NOT NULL,
+        synced_at INTEGER NOT NULL,
+        PRIMARY KEY (owner_user_id, record_type, record_id)
+      )
+    ''');
+
+    // Changes waiting to reach the cloud (deletions, mostly; edits are
+    // found by comparing change times). One entry per record and operation,
+    // so repeated changes don't pile up.
+    batch.execute('''
+      CREATE TABLE sync_queue (
+        op_id TEXT PRIMARY KEY,
+        owner_user_id TEXT NOT NULL,
+        record_type TEXT NOT NULL,
+        record_id TEXT NOT NULL,
+        operation TEXT NOT NULL,
+        payload TEXT,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        next_attempt_at INTEGER NOT NULL,
+        last_error TEXT,
+        created_at INTEGER NOT NULL,
+        UNIQUE (owner_user_id, record_type, record_id, operation)
+      )
+    ''');
+
+    // A synced playlist's full song list from the cloud. Songs that aren't
+    // on this device show as unavailable (the music itself never syncs).
+    batch.execute('''
+      CREATE TABLE playlist_remote_tracks (
+        playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        fingerprint TEXT NOT NULL,
+        title TEXT,
+        artist TEXT,
+        duration_ms INTEGER,
+        PRIMARY KEY (playlist_id, position)
+      )
+    ''');
   }
 
   Future<void> close() async {

@@ -4,6 +4,8 @@ import 'package:moneybeats/models/audio_effects.dart';
 import 'package:moneybeats/repositories/app_database.dart';
 import 'package:moneybeats/repositories/settings_repository.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:moneybeats/services/cloud/account_scope.dart';
+import 'package:moneybeats/services/sync/sync_journal.dart';
 import 'package:uuid/uuid.dart';
 
 /// The Studio settings saved between launches.
@@ -17,8 +19,15 @@ class SavedEffectsState {
 /// Stores user-made sound presets, per-track preset choices, the default
 /// sound profile and the current Studio settings.
 class AudioPresetRepository {
-  AudioPresetRepository(this._database, this._settings, {Uuid? uuid})
-    : _uuid = uuid ?? const Uuid();
+  AudioPresetRepository(
+    this._database,
+    this._settings, {
+    Uuid? uuid,
+    AccountScope? scope,
+  }) : _uuid = uuid ?? const Uuid(),
+       _scope = scope ?? AccountScope();
+
+  final AccountScope _scope;
 
   final AppDatabase _database;
   final SettingsRepository _settings;
@@ -64,7 +73,10 @@ class AudioPresetRepository {
       createdAt: now,
       updatedAt: now,
     );
-    await _db.insert('audio_presets', _toRow(preset));
+    await _db.insert('audio_presets', {
+      ..._toRow(preset),
+      'owner_user_id': _scope.userId,
+    });
     _database.notify(DataChange.presets);
     return preset;
   }
@@ -105,6 +117,8 @@ class AudioPresetRepository {
   Future<void> delete(String id) async {
     if (BuiltInPresets.byId(id) != null) return;
     await _db.transaction((txn) async {
+      // A synced preset leaves a note so the deletion reaches the cloud.
+      await SyncJournal.recordDeletion(txn, SyncRecordType.audioPreset, id);
       await txn.delete('audio_presets', where: 'id = ?', whereArgs: [id]);
       await txn.delete(
         'track_audio_presets',
