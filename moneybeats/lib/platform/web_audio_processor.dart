@@ -2,12 +2,12 @@
 // graph. web/index.html hands each audio element over the first time it
 // plays (see `moneybeats-audio-element`).
 //
-//   element ─► EQ (10 peaking filters) ─► bass shelf ─┬─► dry ──┬─► limiter ─► speakers
-//                                                     └─► reverb ► wet ┘
+//   element ─► pitch ─► EQ (10 peaking filters) ─► bass shelf ─┬─► dry ──┬─► limiter ─► speakers
+//                                                              └─► reverb ► wet ┘
 //
-// Speed is the browser's own playbackRate (pitch preserved). Pitch shifting
-// needs a time-stretcher the browser doesn't have, so it's reported as
-// unavailable rather than faked.
+// Speed is the browser's own playbackRate (pitch preserved). Pitch is our
+// own AudioWorklet (web/audio/pitch-shifter.js), which changes pitch without
+// touching tempo, so the two combine just like in the desktop app.
 
 import 'dart:async';
 import 'dart:js_interop';
@@ -25,9 +25,7 @@ class WebAudioProcessor implements PlatformAudioProcessor {
   static const _capabilities = AudioEffectsCapabilities(
     engine: 'Web Audio (browser)',
     speed: true,
-    pitchNote:
-        "Pitch shifting isn't available in the web version yet. It works in "
-        'the Android and desktop apps.',
+    pitch: true,
     equalizer: true,
     equalizerBands: referenceEqBands,
     bass: true,
@@ -48,11 +46,29 @@ class WebAudioProcessor implements PlatformAudioProcessor {
     waveform: WaveformSource.frameEnvelope,
   );
 
-  late final AudioEffectsCapabilities _caps = _supported
+  /// Where the browser can't run our pitch shifter (no AudioWorklet, or the
+  /// page isn't on HTTPS), everything else still works.
+  static const _noPitchNote =
+      "Pitch shifting needs a newer browser. Everything else in the Studio "
+      'works here.';
+
+  static const _workletUrl = 'audio/pitch-shifter.js';
+  static const _workletName = 'moneybeats-pitch-shifter';
+
+  late AudioEffectsCapabilities _caps = !_supported
+      ? _unavailable
+      : _pitchSupported
       ? _capabilities
-      : _unavailable;
+      : _capabilities.copyWith(pitch: false, pitchNote: _noPitchNote);
+
+  final _capsController = StreamController<AudioEffectsCapabilities>.broadcast(
+    sync: true,
+  );
 
   static bool get _supported => web.window.has('AudioContext');
+
+  static bool get _pitchSupported =>
+      web.window.has('AudioWorkletNode') && web.window.isSecureContext;
 
   web.AudioContext? _context;
   late final web.GainNode _input;
@@ -62,6 +78,7 @@ class WebAudioProcessor implements PlatformAudioProcessor {
   late final web.GainNode _wet;
   late final web.ConvolverNode _reverb;
   late final web.DynamicsCompressorNode _limiter;
+  web.AudioParam? _pitchParam;
   final _connected = <web.HTMLMediaElement>{};
   AudioEffectSettings _settings = AudioEffectSettings.original;
   double _volume = 1;
@@ -73,10 +90,12 @@ class WebAudioProcessor implements PlatformAudioProcessor {
 
   @override
   Stream<AudioEffectsCapabilities> get capabilitiesStream =>
-      Stream.value(_caps);
+      _capsController.stream;
 
+  /// Pitch happens in the graph, never in the player, so speed and pitch stay
+  /// independent.
   @override
-  bool get handlesPitch => false;
+  bool get handlesPitch => _supported;
 
   @override
   Future<void> initialize() async {
@@ -146,7 +165,41 @@ class WebAudioProcessor implements PlatformAudioProcessor {
     web.window.setProperty('__moneybeatsAnalyser'.toJS, analyser);
 
     _applyNow(_settings);
+    if (_caps.pitch) unawaited(_loadPitchShifter(ctx));
     return ctx;
+  }
+
+  /// Loads the pitch worklet and slots it in between volume and the EQ.
+  /// Until it's ready (a few milliseconds) the sound goes straight through.
+  Future<void> _loadPitchShifter(web.AudioContext ctx) async {
+    try {
+      await ctx.audioWorklet.addModule(_workletUrl).toDart;
+      final node = web.AudioWorkletNode(
+        ctx,
+        _workletName,
+        web.AudioWorkletNodeOptions(
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [2.toJS].toJS,
+        ),
+      );
+      _pitchParam = node.parameters.callMethod<web.AudioParam>(
+        'get'.toJS,
+        'pitch'.toJS,
+      );
+      _pitchParam!.value = _settings.pitchFactor;
+      _input.disconnect();
+      _input.connect(node);
+      node.connect(_eq.first);
+    } catch (e) {
+      debugPrint('The pitch shifter could not start: $e');
+      _setCaps(_caps.copyWith(pitch: false, pitchNote: _noPitchNote));
+    }
+  }
+
+  void _setCaps(AudioEffectsCapabilities caps) {
+    _caps = caps;
+    if (!_capsController.isClosed) _capsController.add(caps);
   }
 
   void _attach(web.HTMLMediaElement element) {
@@ -189,6 +242,8 @@ class WebAudioProcessor implements PlatformAudioProcessor {
       glide(_eq[i].gain, i < s.eqGains.length ? s.eqGains[i] : 0);
     }
     glide(_bass.gain, s.bassBoostDb);
+    // Exactly 1.0 lets the shifter pass the sound through untouched.
+    _pitchParam?.value = _caps.pitch ? s.pitchFactor : 1.0;
 
     // Equal-power wet/dry mix.
     final mix = s.hasReverb ? s.reverbMix.clamp(0.0, 1.0) : 0.0;
@@ -231,6 +286,7 @@ class WebAudioProcessor implements PlatformAudioProcessor {
     if (listener != null) {
       web.window.removeEventListener('moneybeats-audio-element', listener);
     }
+    await _capsController.close();
     await _context?.close().toDart;
   }
 }

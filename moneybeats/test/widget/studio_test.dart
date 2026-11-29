@@ -135,12 +135,40 @@ void main() {
     expect(find.text('Custom sound'), findsOneWidget);
   });
 
+  studioTest('one tap takes the pitch all the way down or all the way up', (
+    tester,
+  ) async {
+    final s = await _openStudio(tester, processor: FakeAudioProcessor());
+
+    await tester.ensureVisible(find.text('Highest'));
+    await tester.tap(find.text('Highest'));
+    await _settle(tester);
+    expect(s.audio.pitch, closeTo(2.0, 1e-9)); // +12 st, an octave up
+    expect(find.text('+12 st'), findsOneWidget);
+    // Already at the top, so there's nowhere further to go.
+    final up = tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Icons.add_rounded).first,
+    );
+    expect(up.onPressed, isNull);
+
+    await tester.tap(find.text('Lowest'));
+    await _settle(tester);
+    expect(s.audio.pitch, closeTo(0.5, 1e-9)); // -12 st, an octave down
+    expect(find.text('-12 st'), findsOneWidget);
+
+    await tester.tap(find.text('Normal'));
+    await _settle(tester);
+    expect(s.audio.pitch, 1.0);
+    expect(find.text('0 st'), findsOneWidget);
+  });
+
   studioTest('unsupported effects say so instead of pretending', (
     tester,
   ) async {
     await _openStudio(tester, processor: SpeedOnlyAudioProcessor());
     expect(find.byType(UnsupportedNote), findsWidgets);
     expect(find.byTooltip('Increase Pitch shift'), findsNothing);
+    expect(find.text('Highest'), findsNothing);
     expect(find.byTooltip('Increase Playback speed'), findsOneWidget);
     expect(find.textContaining('Processing: AVPlayer'), findsOneWidget);
   });

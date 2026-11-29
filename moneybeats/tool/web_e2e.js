@@ -49,25 +49,30 @@ async function enableSemantics(page) {
   await page.evaluate(() => document.querySelector('flt-semantics-placeholder')?.click());
   await sleep(600);
 }
-// Clicks the last on-screen element whose label (or own text) matches [re].
+// Where the smallest on-screen element whose label (or own text) matches
+// [re] is, or null.
+async function findOnScreen(page, re, bottomMargin = 0) {
+  return page.evaluate(([source, margin]) => {
+    const re = new RegExp(source);
+    let found = null;
+    for (const e of document.querySelectorAll('flt-semantics')) {
+      const label = (e.getAttribute('aria-label') || '').trim();
+      const own = Array.from(e.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+      const first = (e.innerText || '').split('\n')[0].trim();
+      if (re.test(label) || re.test(own) || re.test(first)) {
+        const r = e.getBoundingClientRect();
+        const area = r.width * r.height;
+        const visible = r.width > 0 && r.height > 0 && r.top >= 0 && r.top + r.height / 2 < innerHeight - margin;
+        if (visible && (!found || area < found.area)) found = { x: r.left + r.width / 2, y: r.top + r.height / 2, area };
+      }
+    }
+    return found;
+  }, [re.source, bottomMargin]);
+}
+// Clicks the smallest on-screen element whose label (or own text) matches [re].
 async function tapText(page, re) {
   for (let attempt = 0; attempt < 20; attempt++) {
-    const point = await page.evaluate((source) => {
-      const re = new RegExp(source);
-      let found = null;
-      for (const e of document.querySelectorAll('flt-semantics')) {
-        const label = (e.getAttribute('aria-label') || '').trim();
-        const own = Array.from(e.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
-        const first = (e.innerText || '').split('\n')[0].trim();
-        if (re.test(label) || re.test(own) || re.test(first)) {
-          const r = e.getBoundingClientRect();
-          const area = r.width * r.height;
-          const visible = r.width > 0 && r.height > 0 && r.top >= 0 && r.top + r.height / 2 < innerHeight;
-          if (visible && (!found || area < found.area)) found = { x: r.left + r.width / 2, y: r.top + r.height / 2, area };
-        }
-      }
-      return found;
-    }, re.source);
+    const point = await findOnScreen(page, re);
     if (point) {
       await page.mouse.click(point.x, point.y);
       return;
@@ -75,6 +80,26 @@ async function tapText(page, re) {
     await sleep(250);
   }
   throw new Error('Nothing on screen matches ' + re);
+}
+// Scrolls down until something matching [re] is on screen, clear of the
+// mini player and the tab bar.
+async function scrollTo(page, re) {
+  for (let i = 0; i < 24; i++) {
+    if (await findOnScreen(page, re, 220)) return;
+    await page.mouse.move(210, 500);
+    await page.mouse.wheel(0, 200);
+    await sleep(300);
+  }
+  throw new Error('Scrolled but never found ' + re);
+}
+// Starts the song that's playing from the top again (the test tones are
+// short, and the pitch checks need it still playing).
+async function restart(page) {
+  await page.evaluate(() => {
+    const el = (window.__moneybeatsAudioElements || [])[0];
+    if (el) el.currentTime = 0.1;
+  });
+  await sleep(500);
 }
 async function audio(page) {
   return page.evaluate(() => {
@@ -98,10 +123,16 @@ async function levelAt(page, hz) {
     return total / 8;
   }, hz);
 }
+// The loudest frequency right now. The analyser smooths each read with the
+// one before, so it reads a few times first to catch up with the present.
 async function peakHz(page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const a = window.__moneybeatsAnalyser;
     const data = new Float32Array(a.frequencyBinCount);
+    for (let i = 0; i < 10; i++) {
+      a.getFloatFrequencyData(data);
+      await new Promise((r) => setTimeout(r, 50));
+    }
     a.getFloatFrequencyData(data);
     let best = 0;
     for (let i = 5; i < data.length; i++) if (data[i] > data[best]) best = i;
@@ -193,7 +224,7 @@ async function playSong(page, title) {
   await sleep(1500);
   texts = await screenTexts(page);
   check(texts.some((t) => t.includes('Audio Studio')), 'Audio Studio opens');
-  check(texts.some((t) => t.includes("Pitch shifting isn't available in the web version")), 'pitch is honestly marked unavailable on the web');
+  check(!texts.some((t) => t.includes("Pitch shifting isn't available")), 'pitch shifting is offered on the web');
   await page.screenshot({ path: SHOTS + '/web_e2e_studio.png' });
   await page.mouse.move(210, 500);
   await page.mouse.wheel(0, 4000);
@@ -226,12 +257,41 @@ async function playSong(page, title) {
   await sleep(800);
   await tapText(page, /^Nightcore preset/);
   await sleep(1500);
+  await restart(page);
   a = await audio(page);
   const hz = await peakHz(page);
   check(a && Math.abs(a.rate - 1.25) < 0.001, 'Nightcore sets 1.25x speed', `rate ${a?.rate}`);
-  check(Math.abs(hz - 440) < 12, 'speed keeps the pitch', `${hz.toFixed(1)} Hz`);
+  // Nightcore is also 3 semitones up: 440 Hz x 2^(3/12) = 523 Hz.
+  check(Math.abs(hz - 523.25) < 12, 'speed and pitch combine (Nightcore: 1.25x, +3 st)', `${hz.toFixed(1)} Hz`);
   await tapText(page, /^Original preset/);
   await sleep(800);
+
+  // The whole pitch range, one tap each way, on the 440 Hz tone.
+  await scrollTo(page, /^Highest/);
+  texts = await screenTexts(page);
+  check(texts.some((t) => /^Lowest/.test(t)) && texts.some((t) => /^Highest/.test(t)), 'the Studio offers one-tap lowest and highest pitch');
+  const pitchSteps = [
+    [/^Highest/, 880, 'Highest pitch takes the tone up an octave (+12 st)'],
+    [/^Lowest/, 220, 'Lowest pitch takes the tone down an octave (-12 st)'],
+    [/^Normal/, 440, 'Normal puts the tone back at 440 Hz'],
+  ];
+  for (const [chip, target, what] of pitchSteps) {
+    await tapText(page, chip);
+    await sleep(600);
+    await restart(page);
+    a = await audio(page);
+    const heard = await peakHz(page);
+    const atTarget = await levelAt(page, target);
+    const atOriginal = target === 440 ? atTarget : await levelAt(page, 440);
+    check(a && Math.abs(a.rate - 1) < 0.001 && Math.abs(heard - target) < 15, what, `${heard.toFixed(1)} Hz at ${a?.rate}x speed`);
+    if (target !== 440) {
+      check(atTarget - atOriginal > 20, `at ${target} Hz the shifted note is clean (the original note is gone)`, `${atTarget.toFixed(0)} dB vs ${atOriginal.toFixed(0)} dB at 440 Hz`);
+      check(atTarget > -50, `the shifted tone stays loud at ${target} Hz`, `${atTarget.toFixed(1)} dB`);
+      await page.screenshot({ path: SHOTS + `/web_e2e_pitch_${target}.png` });
+    }
+  }
+  await page.mouse.wheel(0, -4000);
+  await sleep(600);
 
   // Reverb fills the gaps between bursts (each measured from the song's start).
   a = await playSong(page, 'Tone Bursts');

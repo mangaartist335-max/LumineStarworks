@@ -222,6 +222,63 @@ class _StepButton extends StatelessWidget {
   }
 }
 
+/// One-tap jumps to the lowest and highest pitch the Studio goes, plus back
+/// to the song's own key.
+class PitchQuickButtons extends StatelessWidget {
+  const PitchQuickButtons({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chip(String label, IconData icon, double target, String hint) {
+      final selected = (value - target).abs() < EffectLimits.pitchStep / 2;
+      return Tooltip(
+        message: hint,
+        child: ChoiceChip(
+          avatar: Icon(icon, size: 16),
+          label: Text(label),
+          selected: selected,
+          onSelected: (_) => onChanged(target),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.sm,
+        children: [
+          chip(
+            'Lowest',
+            Icons.south_rounded,
+            EffectLimits.pitchMin,
+            'Pitch all the way down (one octave lower)',
+          ),
+          chip(
+            'Normal',
+            Icons.music_note_rounded,
+            0,
+            "Back to the song's own key",
+          ),
+          chip(
+            'Highest',
+            Icons.north_rounded,
+            EffectLimits.pitchMax,
+            'Pitch all the way up (one octave higher)',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // --------------------------------------------------------------- equaliser
 
 /// Equaliser presets, a frequency-response curve and one slider per band the

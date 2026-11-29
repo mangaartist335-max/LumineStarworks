@@ -102,7 +102,7 @@ are never changed.
 
 | Control | Range | Notes |
 | --- | --- | --- |
-| Pitch | −12 to +12 semitones, 0.1 steps | `pitchFactor = 2^(semitones / 12)`, independent of speed |
+| Pitch | −12 to +12 semitones, 0.1 steps | `pitchFactor = 2^(semitones / 12)`, independent of speed; one-tap **Lowest** (−12, an octave down), **Normal** and **Highest** (+12, an octave up) |
 | Speed | 0.5× to 2.0×, 0.05 steps | keeps the pitch where it is |
 | Equaliser | 10 bands, 32 Hz to 16 kHz, ±12 dB | live frequency-response curve; adapts to the device's own bands on Android |
 | EQ presets | Flat, Pop, Rock, Electronic, Hip-Hop, Jazz, Classical, Vocal, Acoustic, Cinematic | editing a band switches to "Custom" |
@@ -156,7 +156,7 @@ that device.
 | --- | --- | --- | --- | --- |
 | Engine | ExoPlayer + `android.media.audiofx` | libmpv audio filters (FFmpeg) | Web Audio | AVPlayer |
 | Speed | ✅ | ✅ | ✅ (pitch kept) | ✅ |
-| Pitch (independent of speed) | ✅ ExoPlayer | ✅ resample + time-stretch | ➖ not yet | ➖ not yet |
+| Pitch (independent of speed) | ✅ ExoPlayer | ✅ resample + time-stretch | ✅ AudioWorklet pitch shifter | ➖ not yet |
 | Equaliser | ✅ device bands (often 5), mapped from the 10-band curve | ✅ all 10 bands | ✅ all 10 bands | ➖ not yet |
 | Bass boost | ✅ native BassBoost, or a low shelf on the EQ | ✅ shelf filter | ✅ shelf filter | ➖ not yet |
 | Reverb | ⚠️ EnvironmentalReverb, if the device has it (see below) | ✅ multi-tap echo network | ✅ convolution reverb | ➖ not yet |
@@ -366,9 +366,10 @@ installing anything.
   - songs play from blob URLs
   - the database is SQLite compiled to WebAssembly ([sql.js](https://sql.js.org),
     MIT licence), saved in IndexedDB
-  - Studio effects run in a Web Audio graph
+  - Studio effects run in a Web Audio graph, and pitch runs in a small
+    AudioWorklet of our own (`web/audio/pitch-shifter.js`), the full −12 to +12
+    semitones
 - **What's different on the web:**
-  - Pitch shifting isn't available in the browser yet, and the Studio says so.
   - There are no lock-screen controls.
   - The first visit needs the internet to load the app.
 
@@ -391,14 +392,16 @@ npm install playwright                                  # once
 node moneybeats/tool/web_e2e.js http://localhost:3000/moneybeats
 ```
 
-The script runs 35 checks:
+The script runs 43 checks:
 - **Import:** imports seven files through the browser's file picker; a fake MP3 is
   rejected and a renamed copy is spotted as a duplicate. The library shows tags
   and artwork.
 - **Playback:** songs play from browser storage.
 - **Studio, measured on the real audio output:**
   - Bass Boosted lifts bass against treble
-  - Nightcore speeds up without changing pitch
+  - Nightcore's 1.25× speed and +3 semitones combine (440 Hz → 523 Hz)
+  - Lowest and Highest move the 440 Hz tone a full octave down and up
+    (220 Hz and 880 Hz), with the original note gone, and Normal brings it back
   - reverb fills the gaps between beeps
   - Mute and Unmute reach the speakers
 - **Reload:** the page is reloaded to check the library, the Studio sound and
@@ -645,7 +648,8 @@ moneybeats/
 - **One source of truth for effects.** `AudioEffectsService` owns the Studio's
   state. The UI reads it and calls its methods, and only the service talks to the
   engine:
-  - speed and pitch go to the player
+  - speed goes to the player; pitch goes to the player on Android and to the
+    Studio's own audio chain on desktop and web
   - EQ, bass and reverb go to the platform's `PlatformAudioProcessor`
   - headroom goes to the player's effects gain, kept separate from your volume
   - rapid slider moves coalesce into the latest value, so nothing queues up
@@ -695,6 +699,16 @@ moneybeats/
   - limiter: `alimiter`
 
   When nothing is changed, the chain is empty.
+- **Web:** one Web Audio graph behind the player's `<audio>` element:
+  - speed: the browser's own `playbackRate`, with pitch kept
+  - pitch: an AudioWorklet (`web/audio/pitch-shifter.js`). Two read heads sweep
+    a short buffer at the new rate and crossfade with a Hann window, so pitch
+    moves without touching tempo. At 0 semitones the sound passes straight
+    through. If a browser can't load it, the Studio says pitch isn't available
+    there and everything else keeps working.
+  - EQ: ten peaking filters; bass: a low shelf at 160 Hz
+  - reverb: a generated convolution tail, mixed wet/dry
+  - limiter: a fast compressor
 - **iOS:** AVPlayer handles speed (with pitch kept). Pitch, EQ, bass and reverb
   need an AVAudioEngine-based player, see the roadmap.
 
@@ -893,7 +907,6 @@ Swap in a new source file and re-run the script to rebrand everything at once.
   - If reverb is quiet on a phone, attach EnvironmentalReverb as an auxiliary effect
     through ExoPlayer.
   - Run the desktop build on Windows.
-  - Bring pitch shifting to the web version with an AudioWorklet time-stretcher.
   - Bring pitch, EQ, bass and reverb to iOS with an AVAudioEngine-based player
     (for example `flutter_soloud`, or a small native AVAudioUnitTimePitch / EQ / reverb chain).
 - **Next for Listening Activity:**

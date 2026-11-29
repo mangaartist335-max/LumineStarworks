@@ -106,6 +106,11 @@ class StudioScreen extends ConsumerWidget {
               neutral: 0,
               format: StudioFormat.pitch,
               onChanged: effects.setPitch,
+            ),
+          if (caps.pitch)
+            PitchQuickButtons(
+              value: state.settings.pitchSemitones,
+              onChanged: effects.setPitch,
             )
           else
             UnsupportedNote(
