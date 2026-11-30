@@ -453,7 +453,7 @@ $$;
 create or replace function public.available_campaigns()
 returns setof jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -649,7 +649,7 @@ $$;
 create or replace function public.my_participations()
 returns setof jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -702,7 +702,7 @@ $$;
 create or replace function private.validate_feedback_answers(p_questions jsonb, p_answers jsonb)
 returns jsonb
 language plpgsql
-immutable
+volatile
 set search_path = ''
 as $$
 declare
@@ -772,8 +772,8 @@ declare
   stored record;
   s public.listening_session_submissions;
   feedback jsonb;
-  hard text[] := '{}';
-  soft text[] := '{}';
+  hard text[] := '{}'::text[];
+  soft text[] := '{}'::text[];
   decision text;
   attempt integer;
   sub_id uuid;
@@ -912,7 +912,7 @@ $$;
 create or replace function public.participant_campaign_asset(p_user uuid, p_participation uuid)
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -955,7 +955,7 @@ returns table (
   submitted_at timestamptz
 )
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$

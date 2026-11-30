@@ -431,8 +431,11 @@ textarea {
   resize: vertical;
 }
 
-input[type="checkbox"] {
+input[type="checkbox"],
+input[type="radio"] {
   width: auto;
+  flex: none;
+  accent-color: var(--primary);
 }
 
 input[type="range"] {

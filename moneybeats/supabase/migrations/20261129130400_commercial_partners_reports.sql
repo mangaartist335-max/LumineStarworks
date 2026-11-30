@@ -180,7 +180,7 @@ $$;
 create or replace function public.admin_partner_overview()
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -336,7 +336,7 @@ $$;
 create or replace function public.business_dashboard(p_org uuid)
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -419,7 +419,7 @@ returns table (
   refunds_minor bigint
 )
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -476,7 +476,7 @@ $$;
 create or replace function public.business_feedback_summary(p_campaign uuid)
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -530,13 +530,12 @@ $$;
 create or replace function public.admin_overview()
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
-declare
-  actor_role text := private.require_staff(array['moneybeats_admin', 'campaign_reviewer', 'finance_admin']);
 begin
+  perform private.require_staff(array['moneybeats_admin', 'campaign_reviewer', 'finance_admin']);
   return jsonb_build_object(
     'your_roles', (select jsonb_agg(role) from private.platform_roles where user_id = auth.uid() and revoked_at is null),
     'environment', private.environment(),
@@ -559,7 +558,7 @@ $$;
 create or replace function public.admin_commercial_report(p_from timestamptz default null, p_to timestamptz default null)
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$

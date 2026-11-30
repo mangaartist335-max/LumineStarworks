@@ -857,7 +857,6 @@ declare
   o jsonb;
   ord public.campaign_orders;
   c public.commercial_campaigns;
-  res jsonb;
 begin
   if not private.sandbox_allowed() then
     perform private.fail('sandbox_unavailable');
@@ -867,7 +866,7 @@ begin
   if ord.payment_status in ('created', 'checkout_open') then
     update public.campaign_orders set provider_reference = coalesce(provider_reference, 'sandbox_cs_' || replace(ord.order_id::text, '-', ''))
     where order_id = ord.order_id;
-    res := public.process_payment_event('sandbox', jsonb_build_object(
+    perform public.process_payment_event('sandbox', jsonb_build_object(
       'id', 'sandbox_evt_' || replace(gen_random_uuid()::text, '-', ''),
       'type', 'checkout.session.completed',
       'created', extract(epoch from now()),
@@ -1002,7 +1001,7 @@ returns table (
   created_at timestamptz
 )
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -1049,7 +1048,7 @@ returns table (
   received_at timestamptz
 )
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$

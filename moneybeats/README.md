@@ -23,6 +23,15 @@ devices, and your music files never leave your device.
   - a profile dashboard, connected devices, privacy controls and account deletion
   - offline-first sync of presets, playlists and listening summaries
   - server-side checks of listening records (rewards stay off: $0.00)
+- **Phase 5** adds the **Commercial Revenue Engine** and **MoneyBeats Business**:
+  - a separate business web app: organisations, teams, campaign builder,
+    funding, dashboard, reports and a protected MoneyBeats admin console
+  - versioned pricing (50% to listener rewards), Stripe in test mode with
+    verified webhooks, server-verified funding and slot reservations
+  - an **Earn** tab for funded campaigns; accepted completions are recorded
+    as reward commitments that can't be withdrawn yet (Wallet stays $0.00)
+  - real-money campaigns stay switched off until commercial, legal and
+    payment approvals exist; development uses labelled sandbox campaigns
 - **On the web too:** the same app runs in the browser at **`/moneybeats`** on the
   website's Vercel deployment. Import your own MP3s and they stay in your browser.
 
@@ -428,6 +437,77 @@ migrations and functions, and builds with the publishable key:
 steps are in [docs/BACKEND.md](docs/BACKEND.md#connect-a-hosted-project-project-owner).
 Secret keys never go into the app; it refuses them.
 
+## Phase 5: the Commercial Revenue Engine and MoneyBeats Business
+
+Phase 5 builds what will fund listener rewards. Businesses (independent
+musicians, labels, sponsors, audio companies, research organisations) buy
+reviewed campaigns in **MoneyBeats Business**; each campaign's payment funds
+its listener reward budget; listeners take part from the new **Earn** tab.
+
+| MoneyBeats Business | Earn in the app |
+| --- | --- |
+| ![Business dashboard](docs/screenshots/phase5_business_dashboard.png) | ![Earn tab](docs/screenshots/phase5_earn_list.png) |
+
+| Campaign builder with server quotes | Joining and completing a test campaign | Wallet stays at $0.00 |
+| --- | --- | --- |
+| ![Campaign builder](docs/screenshots/phase5_business_builder.png) | ![Completed](docs/screenshots/phase5_earn_completed.png) | ![Wallet](docs/screenshots/phase5_earn_wallet.png) |
+
+*Screenshots from real browser runs against the local Supabase stack
+(`business/scripts/e2e.cjs` and `tool/web_earn_e2e.js`), using sandbox test
+campaigns.*
+
+**What's included**
+
+- **MoneyBeats Business** (`business/`, Next.js + TypeScript): business
+  registration with email confirmation, organisations (reviewed by
+  MoneyBeats before going live), team invitations with owner, manager and
+  analyst roles, business terms, a campaign builder with live server quotes,
+  sandbox or Stripe checkout, go live and pause, artist track upload, a
+  dashboard and reports from recorded data only (daily, weekly, monthly, per
+  campaign, CSV), transactions and receipts, two-step sign-in, and a pricing
+  page with an illustrative economics simulator.
+- **MoneyBeats admin console** (staff only, two-step sign-in required):
+  business and campaign review, funding verification, reconciliation and
+  refunds, participation review, pricing policies, partners, launch
+  switches, the audit log and staff roles.
+- **Campaign types:** sponsored personal listening (your own music, nothing
+  uploaded), artist discovery (authorised tracks, fingerprinted by the
+  server), audio evaluation (two Audio Studio settings), and research
+  questions. Partner activities are prepared but off.
+- **Pricing:** versioned policies, integer cents, 50% listener allocation by
+  default ($10 × 100 participants = $2,000 campaign), suggested rewards of
+  $5.00, $7.50 and $10.00, every fee disclosed. Prices are always computed
+  on the server.
+- **Payments:** Stripe in test mode. Checkout amounts come from the server;
+  webhooks are verified against Stripe's signature scheme and re-checked
+  with Stripe's API; events are processed once and in any order; refunds
+  and disputes are handled; funds only fund rewards after finance confirms
+  they've settled.
+- **Funding and reservations:** joining reserves one funded slot in a locked
+  transaction, so campaigns can never be oversubscribed or overspent (the
+  database itself enforces it). Reservations expire and are released
+  automatically.
+- **Earn tab:** only campaigns that are open, funded and have a place left;
+  filters for Personal Music, Artist Discovery, Audio Research, Sponsored
+  Sessions and Optional Activities; plain consent before joining; the
+  listen recorded by Listening Activity is submitted for the server's
+  decision. Playback data can't prove attention, and the app says so.
+- **Reward commitments, not money:** accepted completions are recorded as
+  commitments from the sponsor's funded budget. They can't be withdrawn, the
+  Wallet balance stays $0.00, and Phase 6 interfaces (`RewardLedgerService`,
+  `WalletBalanceService`, `RewardSettlementService`) are in place but off.
+- **Safety switches:** real-money campaigns, live payments and partners are
+  off. The real-money switch only works in production, with final business
+  terms, for a MoneyBeats administrator, and is audited.
+- **Sandbox:** development and staging can create clearly labelled sandbox
+  organisations and campaigns with test funding. They never count as revenue
+  and can't exist in production.
+
+**The full guide** (architecture, roles, campaign lifecycle, pricing, Stripe
+and webhook setup, funding, partners, migrations, security, reporting,
+sandbox, tests and the launch-readiness checklist) is in
+[docs/COMMERCIAL.md](docs/COMMERCIAL.md).
+
 ## The web version
 
 The whole app also runs in the browser, published with the website on Vercel at
@@ -587,12 +667,17 @@ flutter run -d linux --dart-define=MONEYBEATS_SEED_DIR=/path/to/mp3s
 
 ```bash
 flutter analyze
-flutter test                     # 168 unit and widget tests (6 more run against a local Supabase stack)
+flutter test test/unit test/widget   # 183 unit and widget tests (7 more run against a local Supabase stack)
 
-# Phase 4 backend (needs Docker): see docs/BACKEND.md
-supabase start && supabase functions serve
-./tool/backend_test.sh           # 78 database + 10 function + 12 end-to-end tests
-./tool/cloud_app_test.sh         # the app's cloud code against the stack (6 tests)
+# Backend (needs Docker): see docs/BACKEND.md and docs/COMMERCIAL.md
+supabase start
+./tool/backend_test.sh           # 242 database + 22 function + 13 end-to-end tests (serves the functions itself)
+./tool/cloud_app_test.sh         # the app's cloud and campaign code against the stack (7 tests; functions served)
+node tool/web_earn_e2e.js        # the Earn tab in a browser (web build with local settings, 14 checks)
+
+# MoneyBeats Business
+cd business && npm install && npm test          # 8 unit tests
+npm run build && node scripts/e2e.cjs           # 28 browser checks against the local stack
 ```
 
 The unit tests use real MP3 fixtures (`test/fixtures`) with ID3 tags and embedded
@@ -1048,8 +1133,11 @@ Swap in a new source file and re-run the script to rebrand everything at once.
   - Try sign-up links and password reset on real Android and iOS phones.
   - Switch on Google and Apple sign-in once their credentials exist.
   - Publish the privacy policy and a public account-deletion page.
-- **Rewards (when funded):**
-  - a trusted backend for campaigns
-  - server-side validation of listening sessions (the integrity notes and
-    `RewardEligibilityPolicy` are ready for it)
-  - a proper ledger and payouts, with clear rules
+- **Next for the commercial side** (see the launch checklist in
+  [docs/COMMERCIAL.md](docs/COMMERCIAL.md#launch-readiness)):
+  - deploy MoneyBeats Business as its own Vercel project and set up Stripe
+    in test mode on a staging project
+  - final business terms, payment provider approval, partner agreements and
+    validated pricing before any real-money campaign
+- **Phase 6 (wallet):** a reward ledger that settles campaign commitments,
+  wallet balances and payouts, with their own legal and provider review.

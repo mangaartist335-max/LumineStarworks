@@ -105,7 +105,7 @@ $$;
 create or replace function private.caller()
 returns uuid
 language plpgsql
-stable
+volatile
 set search_path = ''
 as $$
 declare
@@ -133,7 +133,7 @@ $$;
 create or replace function private.clean_text(p_value text, p_field text, p_min integer, p_max integer)
 returns text
 language plpgsql
-immutable
+volatile
 set search_path = ''
 as $$
 declare
@@ -154,7 +154,7 @@ $$;
 create or replace function private.clean_paragraphs(p_value text, p_field text, p_min integer, p_max integer)
 returns text
 language plpgsql
-immutable
+volatile
 set search_path = ''
 as $$
 declare
@@ -273,7 +273,7 @@ $$;
 create or replace function private.require_staff(p_roles text[])
 returns text
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -405,7 +405,7 @@ $$;
 create or replace function private.require_org_role(p_org uuid, p_roles text[])
 returns text
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -835,7 +835,7 @@ returns table (
   is_you boolean
 )
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -879,7 +879,7 @@ $$;
 create or replace function public.my_commercial_access()
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -977,7 +977,7 @@ $$;
 create or replace function public.admin_list_platform_roles()
 returns table (user_id uuid, email text, role text, granted_at timestamptz)
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -1059,7 +1059,7 @@ returns table (
   created_at timestamptz
 )
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -1113,7 +1113,7 @@ $$;
 create or replace function public.admin_list_flags()
 returns table (flag text, enabled boolean, note text, updated_at timestamptz)
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -1141,7 +1141,7 @@ returns table (
   created_at timestamptz
 )
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -1171,7 +1171,7 @@ returns table (
   by_you boolean
 )
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$

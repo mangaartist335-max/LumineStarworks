@@ -259,7 +259,7 @@ function Campaigns() {
             ) : null}
             {["active", "scheduled"].includes(c.campaign_status) ? <button className="btn small" onClick={() => { const n = ask("Reason for pausing:"); if (n) run(() => rpc("admin_set_campaign_status", { p_campaign: c.campaign_id, p_action: "pause", p_note: n }), "Paused."); }}>Pause</button> : null}
             {c.campaign_status === "paused" ? <button className="btn small" onClick={() => { const n = ask("Reason for resuming:"); if (n) run(() => rpc("admin_set_campaign_status", { p_campaign: c.campaign_id, p_action: "resume", p_note: n }), "Resumed."); }}>Resume</button> : null}
-            {!["completed", "expired", "cancelled", "archived", "draft"].includes(c.campaign_status) ? <button className="btn small danger" onClick={() => { const n = ask("Reason for cancelling:"); if (n) run(() => rpc("admin_set_campaign_status", { p_campaign: c.campaign_id, p_action: "cancel", p_note: n }), "Cancelled."); }}>Cancel</button> : null}
+            {!["completed", "expired", "cancelled", "archived", "draft", "submitted_for_review"].includes(c.campaign_status) ? <button className="btn small danger" onClick={() => { const n = ask("Reason for cancelling:"); if (n) run(() => rpc("admin_set_campaign_status", { p_campaign: c.campaign_id, p_action: "cancel", p_note: n }), "Cancelled."); }}>Cancel</button> : null}
           </div>
           {open?.campaign_id === c.campaign_id ? (
             <div className="card flat stack small" style={{ gap: 6 }}>

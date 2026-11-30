@@ -1,5 +1,14 @@
 # MoneyBeats cloud backend (Phase 4)
 
+> **Phase 5:** the commercial backend (organisations, campaigns, pricing,
+> payments, funding, participation, partners and the sandbox) is described in
+> [COMMERCIAL.md](COMMERCIAL.md). It adds five migrations, seven Edge Functions
+> (`business-checkout`, `stripe-webhook`, `finance-refund`, `campaign-asset`,
+> `campaign-submit`, `bitlabs-callback`, `commercial-maintenance`), TOTP MFA for
+> staff, and `supabase/seed.sql` (marks local databases as development).
+> `ingest_listening_batch` now shares its storage step with campaign
+> submissions; its behaviour is unchanged.
+
 Accounts, profiles, devices and sync run on [Supabase](https://supabase.com):
 Supabase Auth for sign-in, Postgres with Row Level Security for data,
 Storage for profile pictures, and Edge Functions for anything that needs

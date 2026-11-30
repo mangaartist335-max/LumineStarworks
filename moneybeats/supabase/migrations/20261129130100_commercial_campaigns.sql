@@ -137,7 +137,7 @@ create or replace function private.validate_price_inputs(
 )
 returns void
 language plpgsql
-immutable
+volatile
 set search_path = ''
 as $$
 begin
@@ -161,7 +161,7 @@ create or replace function public.quote_campaign_price(
 )
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -191,7 +191,7 @@ $$;
 create or replace function public.current_pricing_policy()
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -265,7 +265,7 @@ $$;
 create or replace function public.admin_list_pricing_policies()
 returns setof jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -527,12 +527,12 @@ $$;
 create or replace function private.validate_feedback_questions(p_questions jsonb)
 returns jsonb
 language plpgsql
-immutable
+volatile
 set search_path = ''
 as $$
 declare
   q jsonb;
-  ids text[] := '{}';
+  ids text[] := '{}'::text[];
   out_questions jsonb := '[]'::jsonb;
   kind text;
   opts jsonb;
@@ -595,7 +595,7 @@ $$;
 create or replace function private.validate_consent(p_consent jsonb, p_requires_listening boolean, p_has_questions boolean)
 returns jsonb
 language plpgsql
-immutable
+volatile
 set search_path = ''
 as $$
 declare
@@ -630,7 +630,7 @@ $$;
 create or replace function private.validate_track(p_track jsonb)
 returns jsonb
 language plpgsql
-immutable
+volatile
 set search_path = ''
 as $$
 begin
@@ -654,7 +654,7 @@ $$;
 create or replace function private.validate_evaluation(p_evaluation jsonb)
 returns jsonb
 language plpgsql
-immutable
+volatile
 set search_path = ''
 as $$
 declare
@@ -1078,7 +1078,7 @@ returns table (
   created_at timestamptz
 )
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
