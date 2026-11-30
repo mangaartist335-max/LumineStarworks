@@ -8,6 +8,7 @@ import 'package:moneybeats/core/navigation.dart';
 import 'package:moneybeats/core/providers.dart';
 import 'package:moneybeats/core/theme/app_colors.dart';
 import 'package:moneybeats/features/activity/activity_screen.dart';
+import 'package:moneybeats/features/earn/earn_screen.dart';
 import 'package:moneybeats/features/home/home_screen.dart';
 import 'package:moneybeats/features/library/collection_screen.dart';
 import 'package:moneybeats/features/library/import_actions.dart';
@@ -57,6 +58,7 @@ class _AppShellState extends ConsumerState<AppShell>
     AppTab.library => const LibraryScreen(),
     AppTab.studio => const StudioScreen(),
     AppTab.activity => const ActivityScreen(),
+    AppTab.earn => const EarnScreen(),
     AppTab.wallet => const WalletScreen(),
   };
 

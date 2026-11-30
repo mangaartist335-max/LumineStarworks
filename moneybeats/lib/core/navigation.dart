@@ -13,6 +13,7 @@ enum AppTab {
   library('Library', Icons.library_music_outlined, Icons.library_music_rounded),
   studio('Studio', Icons.tune_rounded, Icons.graphic_eq_rounded),
   activity('Activity', Icons.bar_chart_outlined, Icons.bar_chart_rounded),
+  earn('Earn', Icons.paid_outlined, Icons.paid_rounded),
   wallet(
     'Wallet',
     Icons.account_balance_wallet_outlined,
@@ -26,7 +27,7 @@ enum AppTab {
 
   /// The phone's bottom bar. Search opens from the Home and Library headers
   /// there; wide windows list every tab in the sidebar.
-  static const phoneTabs = [home, library, studio, activity, wallet];
+  static const phoneTabs = [home, library, studio, activity, earn, wallet];
 }
 
 /// Owns one navigator per tab so detail pages keep the mini player and the
@@ -126,6 +127,9 @@ abstract final class AppNav {
   }
 
   /// Opens the profile in the current tab (closing Now Playing if open).
+  static void openEarn(WidgetRef ref) =>
+      ref.read(shellControllerProvider).selectTab(AppTab.earn);
+
   static void openProfile(BuildContext context, WidgetRef ref) {
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
     ref

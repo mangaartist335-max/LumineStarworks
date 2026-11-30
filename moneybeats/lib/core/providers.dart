@@ -108,7 +108,8 @@ final walletBalancesProvider = Provider<WalletBalances>(
   (ref) => const WalletBalances(),
 );
 
-// Future rewards: the interfaces exist, everything is inactive in Phase 4.
+// Future rewards: funded campaigns arrive in Phase 5 (see
+// features/earn/earn_providers.dart); the wallet stays inactive until Phase 6.
 
 final rewardProgramConfigProvider = Provider<RewardProgramConfig>(
   (ref) => const RewardProgramConfig(),
@@ -127,6 +128,19 @@ final walletRepositoryProvider = Provider<WalletRepository>(
 );
 final payoutServiceProvider = Provider<PayoutService>(
   (ref) => const DisabledPayoutService(),
+);
+
+// Phase 6 interfaces (inactive in Phase 5): the reward ledger, wallet
+// balances and settlement. Campaign completions only create commitment
+// records on the server; nothing here holds or moves money yet.
+final rewardLedgerServiceProvider = Provider<RewardLedgerService>(
+  (ref) => const EmptyRewardLedger(),
+);
+final walletBalanceServiceProvider = Provider<WalletBalanceService>(
+  (ref) => const ZeroWalletBalanceService(),
+);
+final rewardSettlementServiceProvider = Provider<RewardSettlementService>(
+  (ref) => const DisabledRewardSettlement(),
 );
 
 // Accounts and cloud sync (Phase 4).

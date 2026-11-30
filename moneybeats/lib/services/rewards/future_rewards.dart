@@ -1,9 +1,11 @@
-// The shape of the future rewards system, with nothing switched on.
+// The shape of the future rewards system.
 //
-// These interfaces mark where funded campaigns, server-side reward
-// authorisation, a wallet ledger and payouts will plug in later. In Phase 4
-// every implementation is inactive: no campaign exists, nothing is
-// authorised, every balance is $0.00 and payouts aren't possible.
+// Phase 5 added funded campaigns (lib/services/commercial/): the server can
+// now record campaign completion decisions and reward *commitments*. The
+// wallet side stays switched off until Phase 6: no reward ledger, every
+// balance is $0.00, nothing is withdrawable and payouts aren't possible.
+// The Phase 6 interfaces below (RewardLedgerService, WalletBalanceService,
+// RewardSettlementService) mark where that work plugs in.
 //
 // Rules the real versions must follow (they're why these interfaces look
 // the way they do):
@@ -82,7 +84,44 @@ abstract class PayoutService {
   Future<void> requestPayout(Money amount);
 }
 
-// ------------------------------------------------- Phase 4: all inactive
+// ------------------------------------------------ Phase 6 (interfaces only)
+
+/// An entry in the future reward ledger (append-only, server-written).
+class RewardLedgerEntry {
+  const RewardLedgerEntry({
+    required this.id,
+    required this.amount,
+    required this.kind,
+    required this.createdAt,
+  });
+
+  final String id;
+  final Money amount;
+
+  /// e.g. 'commitment_settled', 'payout', 'reversal'.
+  final String kind;
+  final DateTime createdAt;
+}
+
+/// Reads the user's reward ledger. Phase 6 creates it on the server from
+/// settled campaign commitments; Phase 5 has none.
+abstract class RewardLedgerService {
+  Future<List<RewardLedgerEntry>> entries();
+}
+
+/// The wallet's balances, derived from the ledger on the server.
+abstract class WalletBalanceService {
+  Future<WalletBalances> balances();
+}
+
+/// Turns campaign commitments into ledger entries once a campaign's funds
+/// have settled (server-side, Phase 6).
+abstract class RewardSettlementService {
+  bool get active;
+  Future<void> settle(String commitmentId);
+}
+
+// ---------------------------------------- Inactive until Phase 6 (wallet)
 
 class InactiveCampaignService implements CommercialCampaignService {
   const InactiveCampaignService();
@@ -128,6 +167,34 @@ class DisabledPayoutService implements PayoutService {
 
   @override
   Future<void> requestPayout(Money amount) async =>
+      throw const RewardsUnavailable(
+        RewardsUnavailableReason.payoutsNotAvailable,
+      );
+}
+
+class EmptyRewardLedger implements RewardLedgerService {
+  const EmptyRewardLedger();
+
+  @override
+  Future<List<RewardLedgerEntry>> entries() async => const [];
+}
+
+/// $0.00 everywhere until the Phase 6 ledger exists.
+class ZeroWalletBalanceService implements WalletBalanceService {
+  const ZeroWalletBalanceService();
+
+  @override
+  Future<WalletBalances> balances() async => const WalletBalances();
+}
+
+class DisabledRewardSettlement implements RewardSettlementService {
+  const DisabledRewardSettlement();
+
+  @override
+  bool get active => false;
+
+  @override
+  Future<void> settle(String commitmentId) async =>
       throw const RewardsUnavailable(
         RewardsUnavailableReason.payoutsNotAvailable,
       );

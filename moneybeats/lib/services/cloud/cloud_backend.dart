@@ -4,6 +4,7 @@
 
 import 'dart:typed_data';
 
+import 'package:moneybeats/models/commercial.dart';
 import 'package:moneybeats/services/cloud/cloud_models.dart';
 import 'package:moneybeats/services/sync/sync_journal.dart';
 
@@ -145,6 +146,73 @@ abstract class RemoteAccountRepository {
   Future<void> revokeConsent(String type);
 }
 
+/// Funded campaigns (Phase 5). The server decides everything: what's open,
+/// who can join, and whether a completion is accepted. Errors are
+/// [CampaignFailure]s (or [CloudFailure]s for connection problems).
+abstract class RemoteCommercialRepository {
+  /// Open, funded campaigns with a place left (plus ones you're in).
+  Future<List<CampaignOffer>> availableCampaigns();
+
+  /// Reserves a funded place. Returns your participation.
+  Future<CampaignParticipation> join(
+    CampaignOffer offer, {
+    required String countryCode,
+    required bool ageConfirmed,
+  });
+
+  Future<void> withdraw(String participationId);
+
+  Future<List<CampaignParticipation>> myParticipations();
+
+  /// Submits the activity: the listening summary (if the campaign needs one)
+  /// and the feedback answers.
+  Future<SubmissionOutcome> submit({
+    required String participationId,
+    String? deviceId,
+    ListeningUpload? session,
+    Map<String, Object?> feedback = const {},
+  });
+
+  /// A short-lived link to an artist discovery track (participants only).
+  Future<({Uri url, String sha256, String? title, String? artist})>
+  campaignTrack(String participationId);
+}
+
+/// Builds without accounts have no campaigns.
+class UnavailableCommercialRepository implements RemoteCommercialRepository {
+  const UnavailableCommercialRepository();
+
+  static const _failure = CloudFailure(CloudFailureCode.notConfigured);
+
+  @override
+  Future<List<CampaignOffer>> availableCampaigns() async => const [];
+
+  @override
+  Future<CampaignParticipation> join(
+    CampaignOffer offer, {
+    required String countryCode,
+    required bool ageConfirmed,
+  }) => throw _failure;
+
+  @override
+  Future<void> withdraw(String participationId) => throw _failure;
+
+  @override
+  Future<List<CampaignParticipation>> myParticipations() async => const [];
+
+  @override
+  Future<SubmissionOutcome> submit({
+    required String participationId,
+    String? deviceId,
+    ListeningUpload? session,
+    Map<String, Object?> feedback = const {},
+  }) => throw _failure;
+
+  @override
+  Future<({Uri url, String sha256, String? title, String? artist})>
+  campaignTrack(String participationId) => throw _failure;
+}
+
 /// All of the cloud, in one place for dependency injection.
 class CloudBackend {
   const CloudBackend({
@@ -155,6 +223,7 @@ class CloudBackend {
     required this.presets,
     required this.playlists,
     required this.account,
+    this.commercial = const UnavailableCommercialRepository(),
   });
 
   final AuthRepository auth;
@@ -164,6 +233,7 @@ class CloudBackend {
   final RemoteRecordRepository presets;
   final RemoteRecordRepository playlists;
   final RemoteAccountRepository account;
+  final RemoteCommercialRepository commercial;
 
   RemoteRecordRepository records(SyncRecordType type) =>
       type == SyncRecordType.audioPreset ? presets : playlists;

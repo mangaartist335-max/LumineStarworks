@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:moneybeats/core/config/cloud_config.dart';
+import 'package:moneybeats/models/commercial.dart';
 import 'package:moneybeats/services/cloud/cloud_backend.dart';
 import 'package:moneybeats/services/cloud/cloud_models.dart';
 import 'package:moneybeats/services/sync/sync_journal.dart';
@@ -160,6 +161,7 @@ CloudBackend supabaseCloudBackend(SupabaseClient client, CloudConfig config) {
     presets: SupabaseRecordRepository(client, SyncRecordType.audioPreset),
     playlists: SupabaseRecordRepository(client, SyncRecordType.playlist),
     account: SupabaseAccountRepository(client),
+    commercial: SupabaseCommercialRepository(client),
   );
 }
 
@@ -643,4 +645,146 @@ class SupabaseAccountRepository implements RemoteAccountRepository {
         .eq('consent_type', type)
         .isFilter('revoked_at', null),
   );
+}
+
+/// Phase 5 campaigns: database functions for reading and joining (the
+/// database checks eligibility and reserves funded places atomically), Edge
+/// Functions for submissions and campaign audio.
+class SupabaseCommercialRepository implements RemoteCommercialRepository {
+  SupabaseCommercialRepository(this._client);
+
+  final SupabaseClient _client;
+
+  /// Maps the database's short error codes to friendly failures.
+  Future<T> _campaign<T>(Future<T> Function() body) async {
+    try {
+      return await body().timeout(const Duration(seconds: 30));
+    } on PostgrestException catch (e) {
+      if (e.code == 'P0001') {
+        throw CampaignFailure.fromCode(e.message, e.details?.toString());
+      }
+      throw toCloudFailure(e);
+    } on FunctionException catch (e) {
+      final details = e.details;
+      final code = details is Map && details['error'] is Map
+          ? (details['error'] as Map)['code'] as String?
+          : null;
+      if (code != null &&
+          const {
+            'feedback_missing',
+            'device_not_registered',
+            'device_revoked',
+            'invalid_state',
+            'not_found',
+            'reservation_expired',
+            'rate_limited',
+          }.contains(code)) {
+        throw CampaignFailure.fromCode(code);
+      }
+      // Other request problems come with the server's own friendly message.
+      final message = details is Map && details['error'] is Map
+          ? (details['error'] as Map)['message'] as String?
+          : null;
+      if (code != null &&
+          message != null &&
+          e.status >= 400 &&
+          e.status < 500 &&
+          e.status != 401 &&
+          e.status != 429) {
+        throw CampaignFailure(code, message);
+      }
+      throw toCloudFailure(e);
+    } catch (e) {
+      if (e is CampaignFailure) rethrow;
+      throw toCloudFailure(e);
+    }
+  }
+
+  @override
+  Future<List<CampaignOffer>> availableCampaigns() => _campaign(() async {
+    final rows = await _client.rpc('available_campaigns');
+    return [
+      for (final r in (rows as List? ?? const []))
+        if (r is Map) CampaignOffer.fromJson(r.cast<String, dynamic>()),
+    ];
+  });
+
+  @override
+  Future<CampaignParticipation> join(
+    CampaignOffer offer, {
+    required String countryCode,
+    required bool ageConfirmed,
+  }) => _campaign(() async {
+    final row = await _client.rpc(
+      'join_campaign',
+      params: {
+        'p_campaign': offer.id,
+        'p_consent_hash': offer.consentHash,
+        'p_age_confirmed': ageConfirmed,
+        'p_country': countryCode,
+      },
+    );
+    final map = (row as Map).cast<String, dynamic>();
+    return CampaignParticipation.fromJson({
+      ...map,
+      'campaign_name': offer.name,
+      'sponsor_name': offer.sponsorName,
+      'campaign_type': offer.type.code,
+      'joined_at': map['created_at'],
+    });
+  });
+
+  @override
+  Future<void> withdraw(String participationId) => _campaign(
+    () => _client.rpc(
+      'withdraw_participation',
+      params: {'p_participation': participationId},
+    ),
+  );
+
+  @override
+  Future<List<CampaignParticipation>> myParticipations() => _campaign(() async {
+    final rows = await _client.rpc('my_participations');
+    return [
+      for (final r in (rows as List? ?? const []))
+        if (r is Map) CampaignParticipation.fromJson(r.cast<String, dynamic>()),
+    ];
+  });
+
+  @override
+  Future<SubmissionOutcome> submit({
+    required String participationId,
+    String? deviceId,
+    ListeningUpload? session,
+    Map<String, Object?> feedback = const {},
+  }) => _campaign(() async {
+    final res = await _client.functions.invoke(
+      'campaign-submit',
+      body: {
+        'participation_id': participationId,
+        'device_id': ?deviceId,
+        if (session != null) 'session': session.toJson(),
+        'feedback': feedback,
+      },
+    );
+    return SubmissionOutcome.fromJson(
+      (res.data as Map).cast<String, dynamic>(),
+    );
+  });
+
+  @override
+  Future<({Uri url, String sha256, String? title, String? artist})>
+  campaignTrack(String participationId) => _campaign(() async {
+    final res = await _client.functions.invoke(
+      'campaign-asset',
+      body: {'action': 'download_url', 'participation_id': participationId},
+    );
+    final data = (res.data as Map).cast<String, dynamic>();
+    return (
+      url: Uri.parse(data['url'] as String),
+      sha256: data['sha256'] as String,
+      title: data['title'] as String?,
+      artist: data['artist'] as String?,
+    );
+  });
 }

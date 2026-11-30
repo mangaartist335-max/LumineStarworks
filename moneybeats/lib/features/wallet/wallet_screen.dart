@@ -5,7 +5,9 @@ import 'package:moneybeats/core/constants/layout.dart';
 import 'package:moneybeats/core/navigation.dart';
 import 'package:moneybeats/core/providers.dart';
 import 'package:moneybeats/core/theme/app_colors.dart';
+import 'package:moneybeats/features/earn/earn_providers.dart';
 import 'package:moneybeats/models/rewards.dart';
+import 'package:moneybeats/services/commercial/campaign_services.dart';
 
 /// Reserved for the future rewards system. Every figure is zero: no
 /// earnings are calculated, simulated or connected to any bank.
@@ -128,6 +130,8 @@ class WalletScreen extends ConsumerWidget {
               label: const Text('See your listening activity'),
             ),
             const SizedBox(height: AppSpacing.xl),
+            const _EarnCard(),
+            const SizedBox(height: AppSpacing.xl),
             Text(
               'Something nice is on the way',
               style: theme.textTheme.titleLarge,
@@ -159,6 +163,62 @@ class WalletScreen extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Funded campaigns live on the Earn tab. Their reward commitments are
+/// shown here for reference only: they aren't part of the balance above and
+/// can't be withdrawn until the wallet opens.
+class _EarnCard extends ConsumerWidget {
+  const _EarnCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final history = ref.watch(myParticipationsProvider).value ?? const [];
+    final summary = CommercialRevenueService.summarize(history);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.paid_rounded, color: AppColors.primary),
+              const SizedBox(width: AppSpacing.sm),
+              Text('Funded campaigns', style: theme.textTheme.titleMedium),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            summary.count > 0
+                ? [
+                    if (!summary.committed.isZero)
+                      'Reward commitments recorded so far: ${summary.committed.format()}.',
+                    if (!summary.sandbox.isZero)
+                      'Test campaigns: ${summary.sandbox.format()} recorded (test money, never real).',
+                    "They aren't part of your balance and can't be withdrawn yet.",
+                  ].join(' ')
+                : 'Take part in reviewed, sponsor-funded campaigns on the Earn '
+                      'tab. Accepted completions are recorded as reward '
+                      "commitments; they aren't part of this balance and can't "
+                      'be withdrawn yet.',
+            style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            onPressed: () => AppNav.openEarn(ref),
+            icon: const Icon(Icons.arrow_forward_rounded),
+            label: const Text('Open Earn'),
+          ),
+        ],
       ),
     );
   }

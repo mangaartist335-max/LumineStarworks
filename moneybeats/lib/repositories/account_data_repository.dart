@@ -215,6 +215,36 @@ class AccountDataRepository {
       ) ??
       0;
 
+  /// Finished listens by [userId] since [since] (newest first, completed
+  /// ones first), for choosing which listen to submit to a campaign. With
+  /// [fingerprint], only listens of that exact file.
+  Future<List<({ListeningUpload upload, String title, String? artist})>>
+  campaignListens(
+    String userId, {
+    required DateTime since,
+    String? fingerprint,
+    int limit = 20,
+  }) async {
+    final rows = await _db.rawQuery(
+      'SELECT s.*, t.content_hash FROM listening_sessions s '
+      'LEFT JOIN tracks t ON t.id = s.track_id '
+      'WHERE s.owner_user_id = ? AND s.session_status IN $_finalStatuses '
+      'AND s.ended_at_utc IS NOT NULL AND s.started_at_utc >= ? '
+      '${fingerprint == null ? '' : 'AND t.content_hash = ? '}'
+      "ORDER BY CASE WHEN s.session_status = 'completed' THEN 0 ELSE 1 END, "
+      's.started_at_utc DESC LIMIT ?',
+      [userId, since.millisecondsSinceEpoch, ?fingerprint, limit],
+    );
+    return [
+      for (final r in rows)
+        (
+          upload: _toUpload(r),
+          title: r['track_title'] as String? ?? 'Unknown song',
+          artist: r['track_artist'] as String?,
+        ),
+    ];
+  }
+
   ListeningUpload _toUpload(Map<String, Object?> r) {
     final speed = _decode(r['playback_speed_summary']);
     final flags = _decodeList(r['integrity_flags']);

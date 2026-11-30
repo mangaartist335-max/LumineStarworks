@@ -14,7 +14,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:moneybeats/core/config/cloud_config.dart';
 import 'package:moneybeats/models/audio_effects.dart';
+import 'package:moneybeats/models/commercial.dart';
 import 'package:moneybeats/models/listening.dart';
+import 'package:moneybeats/models/rewards.dart';
 import 'package:moneybeats/repositories/account_data_repository.dart';
 import 'package:moneybeats/repositories/audio_preset_repository.dart';
 import 'package:moneybeats/repositories/listening_session_repository.dart';
@@ -24,6 +26,7 @@ import 'package:moneybeats/services/cloud/cloud_backend.dart';
 import 'package:moneybeats/services/cloud/cloud_models.dart';
 import 'package:moneybeats/services/cloud/device_identity_store.dart';
 import 'package:moneybeats/services/cloud/supabase_cloud.dart';
+import 'package:moneybeats/services/commercial/campaign_services.dart';
 import 'package:moneybeats/services/sync/cloud_sync_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthClientOptions, AuthFlowType, SupabaseClient;
@@ -34,6 +37,7 @@ final _env = Platform.environment;
 final _url = _env['MB_SUPABASE_URL'] ?? '';
 final _key = _env['MB_PUBLISHABLE_KEY'] ?? '';
 final _mailpit = _env['MB_MAILPIT_URL'] ?? '';
+final _serviceKey = _env['MB_SERVICE_KEY'] ?? '';
 final _skip = _url.isEmpty || _key.isEmpty || _mailpit.isEmpty
     ? 'Set MB_SUPABASE_URL, MB_PUBLISHABLE_KEY and MB_MAILPIT_URL (local stack only)'
     : (Uri.parse(_url).host != '127.0.0.1' &&
@@ -404,6 +408,197 @@ void main() {
       throwsA(isA<CloudFailure>()),
     );
   }, skip: _skip);
+
+  test(
+    'funded campaigns: join, listen, submit and see the commitment',
+    () async {
+      // A sandbox business sets up and funds a test campaign (development
+      // database only), using the Data API like MoneyBeats Business does.
+      Map<String, String> headers(String? token) => {
+        'apikey': token == null ? _serviceKey : _key,
+        'Authorization': 'Bearer ${token ?? _serviceKey}',
+        'Content-Type': 'application/json',
+      };
+      Future<dynamic> call(String path, Object body, {String? token}) async {
+        final res = await http.post(
+          Uri.parse('$_url$path'),
+          headers: headers(token),
+          body: jsonEncode(body),
+        );
+        expect(res.statusCode, inInclusiveRange(200, 204), reason: res.body);
+        return res.body.isEmpty ? null : jsonDecode(res.body);
+      }
+
+      final ownerEmail = 'olive.app.$run@example.test';
+      await call('/auth/v1/admin/users', {
+        'email': ownerEmail,
+        'password': _password,
+        'email_confirm': true,
+      });
+      final owner = (await call('/auth/v1/token?grant_type=password', {
+        'email': ownerEmail,
+        'password': _password,
+      }, token: _key)) as Map<String, dynamic>;
+      final ownerToken = owner['access_token'] as String;
+      final org = await call('/rest/v1/rpc/business_create_organization', {
+        'p_name': 'Olive Test Studio $run',
+        'p_type': 'record_label',
+        'p_country': 'US',
+        'p_sandbox': true,
+      }, token: ownerToken);
+      await call('/rest/v1/rpc/business_accept_terms', {
+        'p_org': org,
+        'p_terms_version': 'business-terms-2026-11-draft',
+      }, token: ownerToken);
+      final campaign = await call('/rest/v1/rpc/business_save_campaign', {
+        'p_org': org,
+        'p_campaign': null,
+        'p_input': {
+          'campaign_type': 'sponsored_listening',
+          'campaign_name': 'Sandbox listening $run',
+          'campaign_description': 'A clearly labelled test campaign.',
+          'starts_at': DateTime.now()
+              .toUtc()
+              .subtract(const Duration(minutes: 5))
+              .toIso8601String(),
+          'ends_at': DateTime.now()
+              .toUtc()
+              .add(const Duration(days: 2))
+              .toIso8601String(),
+          'maximum_participants': 2,
+          'reward_per_completion_minor': 500,
+          'min_listen_seconds': 60,
+          'feedback_questions': [
+            {
+              'id': 'enjoyment',
+              'kind': 'scale',
+              'prompt': 'Enjoyed it?',
+              'scale_max': 5,
+            },
+          ],
+          'consent': {'purpose': 'Testing the campaign flow end to end.'},
+        },
+      }, token: ownerToken);
+      await call('/rest/v1/rpc/dev_approve_sandbox_campaign', {
+        'p_campaign': campaign,
+      });
+      await call('/rest/v1/rpc/business_sandbox_pay', {
+        'p_campaign': campaign,
+      }, token: ownerToken);
+      expect(
+        await call('/rest/v1/rpc/business_activate_campaign', {
+          'p_campaign': campaign,
+        }, token: ownerToken),
+        'active',
+      );
+
+      // Ben takes part with the app's own code.
+      await benPhone.cloud.devices.register(await benPhone.devices.current());
+      final participation = CampaignParticipationService(
+        cloud: benPhone.cloud,
+        data: benPhone.data,
+        devices: benPhone.devices,
+        import: benPhone.env.importer,
+      );
+      final offers = await CampaignService(benPhone.cloud).offers();
+      final offer = offers.firstWhere((o) => o.id == campaign);
+      expect(offer.isSandbox, isTrue);
+      expect(offer.reward, const Money(500));
+      expect(offer.questions.single.id, 'enjoyment');
+
+      await expectLater(
+        participation.join(offer, countryCode: 'US', ageConfirmed: false),
+        throwsA(
+          isA<CampaignFailure>().having((f) => f.code, 'code', 'not_eligible'),
+        ),
+      );
+      final joined = await participation.join(
+        offer,
+        countryCode: 'us',
+        ageConfirmed: true,
+      );
+      expect(joined.status, ParticipationStatus.reserved);
+
+      final start = DateTime.now().toUtc().subtract(
+        const Duration(seconds: 100),
+      );
+      await benPhone.sessions.finalize(
+        ListeningSession(
+          id: 'campaign-$run',
+          trackId: null,
+          trackTitle: 'My own song',
+          startedAt: start,
+          endedAt: start.add(const Duration(seconds: 90)),
+          status: ListeningSessionStatus.completed,
+          createdAt: start,
+          updatedAt: start.add(const Duration(seconds: 90)),
+          policyVersion: 1,
+          elapsed: const Duration(seconds: 90),
+          mediaDuration: const Duration(seconds: 90),
+          mediaContentPlayed: const Duration(seconds: 90),
+          uniqueContentPlayed: const Duration(seconds: 90),
+        ),
+      );
+      final listens = await participation.candidateListens(
+        CampaignParticipation(
+          id: joined.id,
+          campaignId: joined.campaignId,
+          status: joined.status,
+          reward: joined.reward,
+          isSandbox: joined.isSandbox,
+          joinedAt: start.subtract(const Duration(seconds: 30)),
+        ),
+      );
+      expect(listens.single.upload.localSessionId, 'campaign-$run');
+      await expectLater(
+        participation.submit(offer, joined, listen: listens.single),
+        throwsA(
+          isA<CampaignFailure>().having(
+            (f) => f.code,
+            'code',
+            'feedback_missing',
+          ),
+        ),
+      );
+      final outcome = await participation.submit(
+        offer,
+        joined,
+        listen: listens.single,
+        feedback: {'enjoyment': 5},
+      );
+      expect(outcome.accepted, isTrue, reason: outcome.reasonCodes.join(', '));
+      expect(outcome.reward, const Money(500));
+      expect(outcome.isSandbox, isTrue);
+
+      final mine = (await participation.mine()).firstWhere(
+        (p) => p.id == joined.id,
+      );
+      expect(mine.status, ParticipationStatus.approved);
+      expect(mine.commitment!.amount, const Money(500));
+      expect(mine.commitment!.withdrawable, isFalse);
+      expect(
+        CommercialRevenueService.summarize([mine]).committed,
+        const Money.zero(),
+        reason: 'sandbox commitments are never counted as real money',
+      );
+
+      // Ben can't join twice, and the business never sees who took part.
+      final again = (await CampaignService(
+        benPhone.cloud,
+      ).offers()).firstWhere((o) => o.id == campaign);
+      expect(again.myParticipation?.status, ParticipationStatus.approved);
+      final res = await http.get(
+        Uri.parse('$_url/rest/v1/campaign_participations?select=user_id'),
+        headers: headers(ownerToken),
+      );
+      expect(jsonDecode(res.body), isEmpty);
+    },
+    skip: _skip != false
+        ? _skip
+        : (_serviceKey.isEmpty
+              ? 'Set MB_SERVICE_KEY for the campaign test'
+              : false),
+  );
 
   test('account deletion needs the password and removes the account', () async {
     await expectLater(

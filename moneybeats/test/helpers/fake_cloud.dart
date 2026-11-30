@@ -6,6 +6,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:moneybeats/models/commercial.dart';
 import 'package:moneybeats/services/cloud/cloud_backend.dart';
 import 'package:moneybeats/services/cloud/cloud_models.dart';
 import 'package:moneybeats/services/sync/sync_journal.dart';
@@ -515,6 +516,192 @@ class FakeAccount implements RemoteAccountRepository {
   }
 }
 
+/// Funded campaigns, in memory. Mirrors the server's rules closely enough
+/// for the app's flows: consent must match, places are limited, and the
+/// decision comes from the configured requirements.
+class FakeCommercial implements RemoteCommercialRepository {
+  FakeCommercial(this.state, this.auth);
+
+  final FakeCloudState state;
+  final FakeAuth auth;
+  final offers = <Map<String, dynamic>>[];
+  final _mine = <String, Map<String, dynamic>>{};
+  final submissions = <Map<String, Object?>>[];
+  int _next = 1;
+
+  /// Adds an open campaign (server-shaped JSON).
+  void addOffer({
+    required String id,
+    String name = 'Morning listening study',
+    String type = 'sponsored_listening',
+    int rewardMinor = 500,
+    int slots = 3,
+    bool sandbox = false,
+    List<Map<String, dynamic>> questions = const [],
+    List<String> categories = const ['personal_music', 'sponsored_sessions'],
+    int minListenSeconds = 60,
+  }) => offers.add({
+    'campaign_id': id,
+    'campaign_type': type,
+    'categories': categories,
+    'campaign_name': name,
+    'campaign_description':
+        'Listen to one of your own songs and share how it felt.',
+    'sponsor_name': 'Olive Records',
+    'reward_per_completion_minor': rewardMinor,
+    'currency': 'USD',
+    'requires_listening': true,
+    'required_completion_pct': 90,
+    'min_listen_seconds': minListenSeconds,
+    'speed_min': 0.75,
+    'speed_max': 1.25,
+    'replay_policy': 'retry_until_expiry',
+    'estimated_minutes': 5,
+    'slots_remaining': slots,
+    'maximum_participants': slots,
+    'minimum_age': 18,
+    'available_countries': ['*'],
+    'ends_at': '2026-12-31T00:00:00Z',
+    'feedback_questions': questions,
+    'consent': {
+      'data_collected': [
+        'eligibility_confirmation',
+        'listening_summary',
+        if (questions.isNotEmpty) 'feedback_answers',
+      ],
+      'purpose': 'Understanding how people enjoy their own music.',
+      'recipients': 'Combined, anonymous results go to the sponsor.',
+      'retention_days': 365,
+    },
+    'consent_hash': 'hash-$id',
+    'is_sandbox': sandbox,
+    'my_participation': null,
+  });
+
+  Map<String, dynamic> _offer(String id) =>
+      offers.firstWhere((o) => o['campaign_id'] == id);
+
+  @override
+  Future<List<CampaignOffer>> availableCampaigns() async {
+    await state.gate();
+    return [for (final o in offers) CampaignOffer.fromJson(o)];
+  }
+
+  @override
+  Future<CampaignParticipation> join(
+    CampaignOffer offer, {
+    required String countryCode,
+    required bool ageConfirmed,
+  }) async {
+    await state.gate();
+    final o = _offer(offer.id);
+    if (offer.consentHash != o['consent_hash']) {
+      throw CampaignFailure.fromCode('consent_outdated');
+    }
+    if (!ageConfirmed) throw CampaignFailure.fromCode('not_eligible', 'age');
+    if ((o['slots_remaining'] as int) <= 0) {
+      throw CampaignFailure.fromCode('campaign_full');
+    }
+    o['slots_remaining'] = (o['slots_remaining'] as int) - 1;
+    final p = {
+      'participation_id': 'part-${_next++}',
+      'campaign_id': offer.id,
+      'campaign_name': offer.name,
+      'sponsor_name': offer.sponsorName,
+      'campaign_type': offer.type.code,
+      'participation_status': 'reserved',
+      'reserved_reward_minor': offer.reward.minorUnits,
+      'currency': 'USD',
+      'reservation_expires_at': state.now
+          .add(const Duration(hours: 2))
+          .toIso8601String(),
+      'attempts': 0,
+      'decision_reason_codes': <String>[],
+      'is_sandbox': offer.isSandbox,
+      'joined_at': state.now
+          .subtract(const Duration(minutes: 30))
+          .toIso8601String(),
+    };
+    _mine[p['participation_id']! as String] = p;
+    o['my_participation'] = p;
+    return CampaignParticipation.fromJson(p);
+  }
+
+  @override
+  Future<void> withdraw(String participationId) async {
+    await state.gate();
+    final p = _mine[participationId]!;
+    p['participation_status'] = 'withdrawn';
+    final o = _offer(p['campaign_id'] as String);
+    o['slots_remaining'] = (o['slots_remaining'] as int) + 1;
+  }
+
+  @override
+  Future<List<CampaignParticipation>> myParticipations() async {
+    await state.gate();
+    return [for (final p in _mine.values) CampaignParticipation.fromJson(p)];
+  }
+
+  @override
+  Future<SubmissionOutcome> submit({
+    required String participationId,
+    String? deviceId,
+    ListeningUpload? session,
+    Map<String, Object?> feedback = const {},
+  }) async {
+    await state.gate();
+    submissions.add({
+      'participation': participationId,
+      'device': deviceId,
+      'session': session?.toJson(),
+      'feedback': feedback,
+    });
+    final p = _mine[participationId]!;
+    final o = _offer(p['campaign_id'] as String);
+    for (final q in (o['feedback_questions'] as List)) {
+      if ((q as Map)['required'] != false && !feedback.containsKey(q['id'])) {
+        throw CampaignFailure.fromCode('feedback_missing');
+      }
+    }
+    final codes = <String>[
+      if (session == null ||
+          session.completionPercentage < (o['required_completion_pct'] as int))
+        'completion_below_requirement',
+      if (session == null ||
+          session.uniqueContentMs < (o['min_listen_seconds'] as int) * 1000)
+        'listening_too_short',
+    ];
+    p['attempts'] = (p['attempts'] as int) + 1;
+    p['decision_reason_codes'] = codes;
+    if (codes.isEmpty) {
+      p['participation_status'] = 'approved';
+      p['commitment'] = {
+        'amount_minor': p['reserved_reward_minor'],
+        'currency': 'USD',
+        'status': 'committed',
+        'withdrawable': false,
+        'created_at': state.now.toIso8601String(),
+      };
+    } else {
+      p['participation_status'] = 'in_progress';
+    }
+    return SubmissionOutcome.fromJson({
+      'result': codes.isEmpty ? 'accepted' : 'rejected',
+      'participation_status': p['participation_status'],
+      'reason_codes': codes,
+      'attempts_left': codes.isEmpty ? 0 : 3 - (p['attempts'] as int),
+      'reward_minor': codes.isEmpty ? p['reserved_reward_minor'] : 0,
+      'currency': 'USD',
+      'is_sandbox': p['is_sandbox'],
+    });
+  }
+
+  @override
+  Future<({Uri url, String sha256, String? title, String? artist})>
+  campaignTrack(String participationId) async =>
+      throw CampaignFailure.fromCode('audio_unavailable');
+}
+
 /// A complete fake backend, plus handles to poke at its parts.
 class FakeCloud {
   FakeCloud() {
@@ -525,6 +712,7 @@ class FakeCloud {
     presets = FakeRecords(state, SyncRecordType.audioPreset);
     playlists = FakeRecords(state, SyncRecordType.playlist);
     account = FakeAccount(state, auth);
+    commercial = FakeCommercial(state, auth);
   }
 
   final state = FakeCloudState();
@@ -535,6 +723,7 @@ class FakeCloud {
   late final FakeRecords presets;
   late final FakeRecords playlists;
   late final FakeAccount account;
+  late final FakeCommercial commercial;
 
   CloudBackend get backend => CloudBackend(
     auth: auth,
@@ -544,5 +733,6 @@ class FakeCloud {
     presets: presets,
     playlists: playlists,
     account: account,
+    commercial: commercial,
   );
 }
