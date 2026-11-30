@@ -196,7 +196,10 @@
       "moneybeats://auth-callback/**",
       // The web version served locally while developing.
       "http://127.0.0.1:8090/moneybeats/**",
-      "http://localhost:8090/moneybeats/**"
+      "http://localhost:8090/moneybeats/**",
+      // MoneyBeats Business (local development).
+      "http://127.0.0.1:3100/**",
+      "http://localhost:3100/**"
     ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
@@ -360,10 +363,11 @@
       // Control how many MFA factors can be enrolled at once per user.
       "max_enrolled_factors": 10,
 
-      // Control MFA via App Authenticator (TOTP)
+      // Control MFA via App Authenticator (TOTP). MoneyBeats staff tools
+      // require it (Phase 5, `admin_mfa_required`).
       "totp": {
-        "enroll_enabled": false,
-        "verify_enabled": false
+        "enroll_enabled": true,
+        "verify_enabled": true
       },
 
       // Configure MFA via Phone Messaging
@@ -481,7 +485,14 @@
     "revoke-device": { "verify_jwt": false },
     "delete-account": { "verify_jwt": false },
     "export-data": { "verify_jwt": false },
-    "assess-listening": { "verify_jwt": false }
+    "assess-listening": { "verify_jwt": false },
+    "business-checkout": { "verify_jwt": false },
+    "stripe-webhook": { "verify_jwt": false },
+    "finance-refund": { "verify_jwt": false },
+    "campaign-asset": { "verify_jwt": false },
+    "campaign-submit": { "verify_jwt": false },
+    "bitlabs-callback": { "verify_jwt": false },
+    "commercial-maintenance": { "verify_jwt": false }
   },
   "analytics": {
     "enabled": true,

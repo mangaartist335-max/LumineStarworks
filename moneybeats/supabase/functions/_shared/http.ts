@@ -86,6 +86,52 @@ export function log(fields: Record<string, string | number | boolean | null>): v
 type Handler = (req: Request) => Promise<Response>;
 
 /**
+ * Like [serve], for endpoints called by other servers (payment and partner
+ * callbacks): no CORS, a chosen set of methods, and the same sanitised
+ * logging. Unexpected errors become 500 so the sender retries later.
+ */
+export function serveCallback(name: string, methods: string[], handler: Handler): void {
+  Deno.serve(async (req) => {
+    const started = performance.now();
+    let response: Response;
+    try {
+      if (!methods.includes(req.method)) {
+        throw new HttpError(405, 'method_not_allowed', `Use ${methods.join(' or ')}.`);
+      }
+      response = await handler(req);
+    } catch (error) {
+      if (error instanceof HttpError) {
+        response = new Response(JSON.stringify({ error: { code: error.code, message: error.message } }), {
+          status: error.status,
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+        });
+      } else {
+        log({ fn: name, event: 'unexpected_error', kind: (error as Error)?.name ?? 'unknown' });
+        response = new Response(JSON.stringify({ error: { code: 'server_error' } }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        });
+      }
+    }
+    log({ fn: name, status: response.status, ms: Math.round(performance.now() - started) });
+    return response;
+  });
+}
+
+/** Reads a request body as raw bytes (for signature checks), with a limit. */
+export async function readRaw(req: Request, maxBytes: number): Promise<Uint8Array> {
+  const declared = Number(req.headers.get('content-length') ?? '0');
+  if (declared > maxBytes) {
+    throw new HttpError(413, 'payload_too_large', 'The request is too large.');
+  }
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  if (bytes.byteLength > maxBytes) {
+    throw new HttpError(413, 'payload_too_large', 'The request is too large.');
+  }
+  return bytes;
+}
+
+/**
  * Wraps a POST-only function with CORS, error mapping and a log line per
  * request (function name, status and duration only).
  */

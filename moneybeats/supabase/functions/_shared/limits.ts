@@ -16,6 +16,10 @@ export const LIMITS = {
   revokeDevice: { bucket: 'revoke-device', max: 30, windowSeconds: 3600 },
   exportData: { bucket: 'export-data', max: 10, windowSeconds: 3600 },
   deleteAccount: { bucket: 'delete-account', max: 5, windowSeconds: 3600 },
+  businessCheckout: { bucket: 'business-checkout', max: 20, windowSeconds: 3600 },
+  campaignSubmit: { bucket: 'campaign-submit', max: 30, windowSeconds: 3600 },
+  campaignAsset: { bucket: 'campaign-asset', max: 60, windowSeconds: 3600 },
+  financeRefund: { bucket: 'finance-refund', max: 30, windowSeconds: 3600 },
 } satisfies Record<string, Limit>;
 
 export async function enforceRateLimit(env: SupabaseEnv, userId: string, limit: Limit): Promise<void> {

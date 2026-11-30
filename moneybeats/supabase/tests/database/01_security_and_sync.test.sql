@@ -46,10 +46,13 @@ select is_empty(
   'signed-out visitors (anon) have no table privileges at all'
 );
 
+-- Phase 5 adds campaign reward *commitments* (records of what a funded
+-- campaign owes, never withdrawable); wallets, balances, ledgers and
+-- payouts still don't exist (Phase 6).
 select is_empty(
   $$ select tablename from pg_tables where schemaname = 'public'
-     and tablename ~ '(wallet|balance|ledger|payout|transaction|reward)' $$,
-  'no wallet, balance, ledger or payout tables exist in Phase 4'
+     and tablename ~ '(wallet|balance|ledger|payout|withdraw|transfer|deposit)' $$,
+  'no wallet, balance, ledger, payout, deposit or transfer tables exist'
 );
 
 select ok(

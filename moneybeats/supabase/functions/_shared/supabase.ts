@@ -107,7 +107,9 @@ export async function serviceRpc<T>(
     body: JSON.stringify(args),
   });
   if (!res.ok) throw await readDatabaseError(res);
-  return await res.json() as T;
+  // Functions that return nothing answer 204 with an empty body.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 /** Reads rows as the user (Row Level Security decides what comes back). */
