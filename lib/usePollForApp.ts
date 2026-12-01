@@ -13,7 +13,8 @@ const TIMED_OUT_MESSAGE =
   "The build took too long and was stopped. Please try again: builds usually finish in a couple of minutes.";
 
 interface PollCallbacks {
-  onDone: (html: string) => void;
+  /** `notice` is set when the app is unchanged because this run didn't finish. */
+  onDone: (html: string, notice: string | null) => void;
   onFailed: (message: string) => void;
 }
 
@@ -60,7 +61,8 @@ export function usePollForApp() {
         if (stopRef.current) return;
         if (full?.app_html) {
           const html = full.app_html;
-          return finish(() => onDone(html));
+          const notice = data.app_error;
+          return finish(() => onDone(html, notice));
         }
       }
       if (data?.app_status === "failed") {

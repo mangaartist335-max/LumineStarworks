@@ -129,8 +129,10 @@ export async function regenerateBlueprint(id: string): Promise<void> {
   await apiPost(`/api/projects/${id}/regenerate`);
 }
 
-export async function startAppBuild(id: string): Promise<void> {
-  await apiPost(`/api/projects/${id}/build-app`);
+/** Builds the app, or with `fixErrors`, fixes errors found while using it. */
+export async function startAppBuild(id: string, options: { fixErrors?: string[] } = {}): Promise<void> {
+  const fixErrors = options.fixErrors?.filter(Boolean).slice(0, 8);
+  await apiPost(`/api/projects/${id}/build-app`, fixErrors?.length ? { fixErrors } : undefined);
 }
 
 async function update(id: string, values: Record<string, unknown>) {

@@ -7,6 +7,12 @@ export type JobKind = "blueprint" | "app";
 export type JobPhase = "idle" | "running" | "done" | "failed";
 
 const INTERVAL_MS = 3000;
+
+interface JobCallbacks {
+  /** `notice` is set when the job ended without changes (e.g. a rebuild that didn't finish). */
+  onDone?: (notice: string | null) => void;
+  onFailed?: (message: string) => void;
+}
 const STALE_MS = (GENERATION_MAX_SECONDS + 20) * 1000;
 
 /**
@@ -20,7 +26,7 @@ export function useJobPoll(projectId: string, kind: JobKind) {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const active = useRef(false);
-  const callbacks = useRef<{ onDone?: () => void; onFailed?: (m: string) => void }>({});
+  const callbacks = useRef<JobCallbacks>({});
   const tickRef = useRef<() => Promise<void>>(async () => {});
 
   const clear = () => {
@@ -41,7 +47,7 @@ export function useJobPoll(projectId: string, kind: JobKind) {
       if (status === "done") {
         active.current = false;
         setPhase("done");
-        callbacks.current.onDone?.();
+        callbacks.current.onDone?.(err || null);
         return;
       }
       if (status === "failed") {
@@ -73,7 +79,7 @@ export function useJobPoll(projectId: string, kind: JobKind) {
   }, [tick]);
 
   const start = useCallback(
-    (cbs: { onDone?: () => void; onFailed?: (m: string) => void } = {}) => {
+    (cbs: JobCallbacks = {}) => {
       callbacks.current = cbs;
       clear();
       active.current = true;
