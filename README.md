@@ -139,6 +139,27 @@ so the generated code runs in an opaque origin and can't touch BuildBrief's
 session, cookies or storage. Users can switch between phone and desktop
 previews, rebuild, or download the `.html` file.
 
+Keeping built apps error-free:
+
+- **Checked before saving** (`lib/app-checks.ts`): every script is compiled
+  with V8 and scanned with acorn for the bugs that most often break generated
+  apps: syntax errors, clashing top-level declarations, inline `onclick`
+  handlers that call functions the page can't see (or that resolve to
+  built-ins like `remove()`), and lookups for ids that don't exist. Anything
+  found goes back to Claude as small find/replace edits (`lib/app-edits.ts`),
+  re-checked, and only kept if it made things better.
+- **Never cut off**: if a build runs out of room, the builder asks Claude to
+  continue where it stopped, and every step respects the 300-second limit.
+- **Watched while playing** (`lib/app-runtime.ts`, mirrored in the mobile
+  app): previews get a small helper that swaps in memory storage when real
+  storage is blocked, keeps forms and links from blanking the app, and
+  reports errors to BuildBrief, which offers **Fix it for me**
+  (`POST /api/projects/:id/build-app` with `{ "fixErrors": [...] }`).
+- **Nothing lost**: if a rebuild or fix doesn't finish, the previous app
+  stays in place with a short note.
+
+Run the checker's tests with `npm test`.
+
 ## Project structure
 
 ```
