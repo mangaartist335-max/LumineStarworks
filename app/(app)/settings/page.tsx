@@ -5,8 +5,18 @@ import { DisplayNameForm } from "@/components/settings/DisplayNameForm";
 import { signOutAction } from "@/app/auth/actions";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { DeleteAccount } from "@/components/settings/DeleteAccount";
+import { BillingCard } from "@/components/billing/BillingCard";
+import { getSubscription } from "@/lib/entitlements";
+import { getUsageToday } from "@/lib/generation-limit";
+import { effectivePlan } from "@/lib/plans";
+import { isBillingConfigured } from "@/lib/stripe";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -16,11 +26,12 @@ export default async function SettingsPage() {
     redirect("/auth/sign-in");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("display_name")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile }, subscription] = await Promise.all([
+    supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+    getSubscription(supabase, user.id),
+  ]);
+  const plan = effectivePlan(subscription);
+  const usage = await getUsageToday(supabase, user.id, plan);
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-10 sm:px-8">
@@ -37,6 +48,17 @@ export default async function SettingsPage() {
           <DisplayNameForm displayName={profile?.display_name || ""} />
         </div>
       </div>
+
+      <BillingCard
+        plan={plan}
+        status={subscription?.status ?? null}
+        hasBillingAccount={!!subscription?.stripe_customer_id}
+        periodEnd={subscription?.current_period_end ?? null}
+        cancelAtPeriodEnd={!!subscription?.cancel_at_period_end}
+        billingEnabled={isBillingConfigured()}
+        usage={usage}
+        checkoutSuccess={params.checkout === "success"}
+      />
 
       <div className="mt-6 rounded-xl border border-border bg-surface p-6">
         <h2 className="text-sm font-semibold text-foreground">Session</h2>
@@ -59,7 +81,7 @@ export default async function SettingsPage() {
       <div className="mt-6 rounded-xl border border-danger/30 bg-surface p-6">
         <h2 className="text-sm font-semibold text-foreground">Delete account</h2>
         <p className="mt-1.5 text-sm text-muted">
-          Permanently delete your account and everything in it.
+          Permanently delete your account and everything in it. Any paid plan is cancelled first.
         </p>
         <div className="mt-4">
           <DeleteAccount />

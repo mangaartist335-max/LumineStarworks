@@ -1,9 +1,17 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { NewProjectForm } from "@/components/projects/NewProjectForm";
-import { DAILY_GENERATION_LIMIT, DAILY_APP_BUILD_LIMIT } from "@/lib/generation-limit";
+import { createClient } from "@/lib/supabase/server";
+import { getUserPlan } from "@/lib/entitlements";
+import { PLANS } from "@/lib/plans";
 
-export default function NewProjectPage() {
+export default async function NewProjectPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const plan = PLANS[user ? await getUserPlan(supabase, user.id) : "free"];
+
   return (
     <div className="mx-auto max-w-3xl px-6 py-10 sm:px-8">
       <Link
@@ -20,7 +28,15 @@ export default function NewProjectPage() {
         Describe it in your own words. The more detail you give, the better your app turns out.
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        You can make up to {DAILY_GENERATION_LIMIT} plans and {DAILY_APP_BUILD_LIMIT} app builds every 24 hours.
+        On {plan.name} you can make up to {plan.blueprintsPerDay} plans and {plan.buildsPerDay} app builds every 24 hours.
+        {plan.id !== "pro_plus" && (
+          <>
+            {" "}
+            <Link href="/pricing" className="text-accent hover:underline">
+              Need more?
+            </Link>
+          </>
+        )}
       </p>
 
       <div className="mt-8 rounded-xl border border-border bg-surface p-6 sm:p-8">

@@ -19,6 +19,11 @@ const eslintConfig = defineConfig([
     "plantpal/**",
     "apps/**",
   ]),
+  {
+    // Node test scripts (CommonJS) run outside the Next.js app.
+    files: ["tests/**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
 ]);
 
 export default eslintConfig;

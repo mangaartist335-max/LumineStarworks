@@ -17,7 +17,9 @@ import { useAuth } from "@/lib/auth";
 import { API_BASE_URL } from "@/lib/config";
 import { feedback, haptic, playSound } from "@/lib/feedback";
 import { registerForPushNotifications, unregisterPushNotifications } from "@/lib/notifications";
-import { deleteMyAccount, getProfile, updateDisplayName } from "@/lib/projects";
+import { ProgressBar } from "@/components/ProgressBar";
+import { deleteMyAccount, getPlanUsage, getProfile, updateDisplayName, type PlanUsage } from "@/lib/projects";
+import { PLANS } from "@/shared/plans";
 import { useSettings, type MotionMode, type Settings, type ThemeMode } from "@/lib/settings";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/theme";
@@ -32,6 +34,18 @@ function Row({ icon, label, detail, children }: { icon: keyof typeof Ionicons.gl
         {detail ? <AppText variant="caption">{detail}</AppText> : null}
       </View>
       {children}
+    </View>
+  );
+}
+
+function UsageRow({ label, used, limit }: { label: string; used: number; limit: number }) {
+  return (
+    <View style={{ gap: 6 }} accessible accessibilityLabel={`${label}: ${Math.min(used, limit)} of ${limit}`}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <AppText variant="caption">{label}</AppText>
+        <AppText variant="caption">{Math.min(used, limit)} / {limit}</AppText>
+      </View>
+      <ProgressBar value={used / Math.max(1, limit)} height={6} />
     </View>
   );
 }
@@ -71,10 +85,12 @@ export default function SettingsScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteText, setDeleteText] = useState("");
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+  const [usage, setUsage] = useState<PlanUsage | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       getProfile().then((p) => setName(p?.display_name ?? "")).catch(() => {});
+      getPlanUsage().then(setUsage).catch(() => {});
     }, [])
   );
 
@@ -115,6 +131,17 @@ export default function SettingsScreen() {
         </Row>
         <Row icon="sync-outline" label="Synced everywhere" detail="Your projects are the same on this phone and on the website." />
       </Card>
+
+      {usage ? (
+        <>
+          <AppText variant="label">Your plan</AppText>
+          <Card style={{ gap: 12 }}>
+            <Row icon="ribbon-outline" label={`BuildBrief ${PLANS[usage.plan].name}`} detail="Allowances refill over 24 hours." />
+            <UsageRow label="Blueprints today" used={usage.blueprints.used} limit={usage.blueprints.limit} />
+            <UsageRow label="App builds today" used={usage.builds.used} limit={usage.builds.limit} />
+          </Card>
+        </>
+      ) : null}
 
       <AppText variant="label">Appearance</AppText>
       <Card style={{ gap: 16 }}>
@@ -241,7 +268,7 @@ export default function SettingsScreen() {
           setDeleteText("");
         }}
         title="Delete your account?"
-        message="This permanently deletes your account and every project, blueprint and built app, on this phone and on the website."
+        message="This permanently deletes your account and every project, blueprint and built app, on this phone and on the website. Any paid plan is cancelled too."
         confirmLabel="Delete forever"
         destructive
         confirmDisabled={deleteText !== "DELETE"}

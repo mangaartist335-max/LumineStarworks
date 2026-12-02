@@ -43,6 +43,11 @@ export default function PrivacyPage() {
           phone&apos;s secure storage, and saved copies of your projects and preferences (theme,
           sound, haptics) so it works offline. These stay on your device.
         </li>
+        <li>
+          <strong>If you subscribe:</strong> your plan, its status and renewal date, and the
+          customer ID our payment processor gives you. Card details are entered on Stripe&apos;s
+          secure checkout page and go straight to Stripe; BuildBrief never sees or stores them.
+        </li>
       </ul>
       <p>
         We don&apos;t collect your location, contacts, photos, microphone or camera data, and we
@@ -55,6 +60,7 @@ export default function PrivacyPage() {
         <li>To generate, save and sync your plans and apps across your devices.</li>
         <li>To send the notifications you asked for, and account emails like password resets.</li>
         <li>To prevent abuse and keep the service running reliably (for example, daily limits).</li>
+        <li>To process subscription payments and apply your plan&apos;s features.</li>
       </ul>
 
       <h2>Services that help us run BuildBrief</h2>
@@ -75,6 +81,10 @@ export default function PrivacyPage() {
         <li>
           <strong>Expo</strong>: delivers push notifications to the mobile app.
         </li>
+        <li>
+          <strong>Stripe</strong>: payment processing for Pro and Pro+ subscriptions (your email,
+          billing details and payment method, handled under Stripe&apos;s privacy policy).
+        </li>
       </ul>
       <p>
         We may also disclose information if required by law, or to protect the safety and rights of
@@ -93,8 +103,9 @@ export default function PrivacyPage() {
         We keep your account and projects until you delete them. You can delete a project at any
         time, and you can permanently delete your whole account and everything in it from{" "}
         <strong>Settings → Delete account</strong> on the website or in the app. Deletion is
-        immediate and can&apos;t be undone. Our providers may keep encrypted backups for a short
-        period before they are overwritten.
+        immediate and can&apos;t be undone, and it cancels any paid plan first so you&apos;re not
+        charged again. Our providers may keep encrypted backups for a short period before they are
+        overwritten, and Stripe keeps payment records it&apos;s required to keep by law.
       </p>
 
       <h2>Security</h2>

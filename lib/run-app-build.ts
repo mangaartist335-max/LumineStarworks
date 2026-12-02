@@ -9,6 +9,8 @@ export interface AppBuildOptions {
   previousHtml?: string | null;
   /** Errors someone hit while using the app: fix these instead of rebuilding. */
   fixErrors?: string[];
+  /** Model override for this plan (see appBuildModelFor). */
+  model?: string;
 }
 
 // Runs inside after(), once the API response has been sent, and records the
@@ -21,11 +23,13 @@ export async function runAppBuild(
   supabase: SupabaseClient,
   projectId: string,
   params: BuildAppParams,
-  { previousHtml = null, fixErrors = [] }: AppBuildOptions = {}
+  { previousHtml = null, fixErrors = [], model }: AppBuildOptions = {}
 ): Promise<void> {
   const fixing = fixErrors.length > 0 && !!previousHtml;
   try {
-    const html = fixing ? await fixAppHtml(previousHtml!, fixErrors) : await buildAppHtml(params);
+    const html = fixing
+      ? await fixAppHtml(previousHtml!, fixErrors, model)
+      : await buildAppHtml(params, model);
     const { error } = await supabase
       .from("projects")
       .update({ app_html: html, app_status: "done", app_error: null })

@@ -1,7 +1,8 @@
 import { NextResponse, after } from "next/server";
 import { getRequestAuth } from "@/lib/supabase/request";
 import { runGeneration } from "@/lib/run-generation";
-import { checkAndRecordGeneration } from "@/lib/generation-limit";
+import { checkAndRecordGeneration, limitResponseBody } from "@/lib/generation-limit";
+import { getUserPlan } from "@/lib/entitlements";
 import { newProjectSchema } from "@/lib/validation";
 import { isMissingColumnError, MISSING_MIGRATION_MESSAGE } from "@/lib/db-errors";
 import type { ProjectRow } from "@/lib/types";
@@ -12,7 +13,7 @@ import type { ProjectRow } from "@/lib/types";
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
-  const { supabase, user } = await getRequestAuth(request);
+  const { supabase, user, audience } = await getRequestAuth(request);
 
   if (!user) {
     return NextResponse.json(
@@ -37,9 +38,10 @@ export async function POST(request: Request) {
   }
   const input = parsed.data;
 
-  const limit = await checkAndRecordGeneration(supabase, user.id, "create", null);
+  const plan = await getUserPlan(supabase, user.id);
+  const limit = await checkAndRecordGeneration(supabase, user.id, "create", null, { plan, audience });
   if (!limit.allowed) {
-    return NextResponse.json({ error: limit.message }, { status: 429 });
+    return NextResponse.json(limitResponseBody(limit), { status: 429 });
   }
 
   const { data: inserted, error: insertError } = await supabase

@@ -5,6 +5,8 @@ import { createClient as createCookieClient } from "@/lib/supabase/server";
 export interface RequestAuth {
   supabase: SupabaseClient;
   user: User | null;
+  /** "app" for the mobile app (bearer token), "web" for the website (cookies). */
+  audience: "app" | "web";
 }
 
 /**
@@ -31,12 +33,12 @@ export async function getRequestAuth(request: Request): Promise<RequestAuth> {
       }
     );
     const { data, error } = await supabase.auth.getUser(token);
-    return { supabase, user: error ? null : data.user };
+    return { supabase, user: error ? null : data.user, audience: "app" };
   }
 
   const supabase = await createCookieClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  return { supabase, user };
+  return { supabase, user, audience: "web" };
 }

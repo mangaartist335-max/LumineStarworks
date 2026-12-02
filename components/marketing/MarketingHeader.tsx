@@ -10,12 +10,15 @@ export function MarketingHeader({ isAuthed }: { isAuthed: boolean }) {
           <Logo wordmarkClassName="text-[15px]" />
         </Link>
         <nav className="hidden items-center gap-8 text-sm text-muted md:flex">
-          <a href="#how-it-works" className="hover:text-foreground transition-colors">
+          <Link href="/#how-it-works" className="hover:text-foreground transition-colors">
             How it works
-          </a>
-          <a href="#you-get" className="hover:text-foreground transition-colors">
+          </Link>
+          <Link href="/#you-get" className="hover:text-foreground transition-colors">
             What you get
-          </a>
+          </Link>
+          <Link href="/pricing" className="hover:text-foreground transition-colors">
+            Pricing
+          </Link>
         </nav>
         <div className="flex items-center gap-3">
           {isAuthed ? (

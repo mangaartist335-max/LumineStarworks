@@ -160,6 +160,13 @@ Keeping built apps error-free:
 
 Run the checker's tests with `npm test`.
 
+## Plans and payments
+
+Free, Pro ($9.99/month) and Pro+ ($20/month), billed with Stripe Checkout and
+the customer portal, enforced on the server for every AI request. The site
+also installs as an app (PWA). Setup steps, test cards and the go-live
+checklist are in [docs/BILLING.md](docs/BILLING.md).
+
 ## Project structure
 
 ```

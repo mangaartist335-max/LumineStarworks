@@ -1,7 +1,8 @@
 import { NextResponse, after } from "next/server";
 import { getRequestAuth } from "@/lib/supabase/request";
 import { runGeneration } from "@/lib/run-generation";
-import { checkAndRecordGeneration } from "@/lib/generation-limit";
+import { checkAndRecordGeneration, limitResponseBody } from "@/lib/generation-limit";
+import { getUserPlan } from "@/lib/entitlements";
 import { isMissingColumnError, MISSING_MIGRATION_MESSAGE } from "@/lib/db-errors";
 import type { ProjectRow } from "@/lib/types";
 
@@ -15,7 +16,7 @@ export async function POST(
   ctx: RouteContext<"/api/projects/[id]/regenerate">
 ) {
   const { id } = await ctx.params;
-  const { supabase, user } = await getRequestAuth(request);
+  const { supabase, user, audience } = await getRequestAuth(request);
 
   if (!user) {
     return NextResponse.json(
@@ -57,12 +58,11 @@ export async function POST(
 
   // Counted only once the project is marked, so a setup problem above
   // doesn't use up one of the user's daily generations.
-  const limit = await checkAndRecordGeneration(
-    supabase,
-    user.id,
-    "regenerate",
-    project.id
-  );
+  const plan = await getUserPlan(supabase, user.id);
+  const limit = await checkAndRecordGeneration(supabase, user.id, "regenerate", project.id, {
+    plan,
+    audience,
+  });
   if (!limit.allowed) {
     // Put the project back the way it was before we marked it.
     await supabase
@@ -73,7 +73,7 @@ export async function POST(
         generation_started_at: project.generation_started_at,
       })
       .eq("id", id);
-    return NextResponse.json({ error: limit.message }, { status: 429 });
+    return NextResponse.json(limitResponseBody(limit), { status: 429 });
   }
 
   after(() =>

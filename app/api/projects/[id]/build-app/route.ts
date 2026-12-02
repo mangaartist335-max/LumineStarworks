@@ -2,7 +2,8 @@ import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { getRequestAuth } from "@/lib/supabase/request";
 import { runAppBuild } from "@/lib/run-app-build";
-import { checkAndRecordGeneration } from "@/lib/generation-limit";
+import { checkAndRecordGeneration, limitResponseBody } from "@/lib/generation-limit";
+import { appBuildModelFor, getUserPlan } from "@/lib/entitlements";
 import { isMissingColumnError, MISSING_APP_MIGRATION_MESSAGE } from "@/lib/db-errors";
 import { GENERATION_MAX_SECONDS, type ProjectRow } from "@/lib/types";
 
@@ -21,7 +22,7 @@ export async function POST(
   ctx: RouteContext<"/api/projects/[id]/build-app">
 ) {
   const { id } = await ctx.params;
-  const { supabase, user } = await getRequestAuth(request);
+  const { supabase, user, audience } = await getRequestAuth(request);
 
   if (!user) {
     return NextResponse.json({ error: "You must be signed in." }, { status: 401 });
@@ -94,7 +95,11 @@ export async function POST(
 
   // Counted once the project is marked, so a setup problem above doesn't use
   // up one of the user's daily builds.
-  const limit = await checkAndRecordGeneration(supabase, user.id, "build", project.id);
+  const plan = await getUserPlan(supabase, user.id);
+  const limit = await checkAndRecordGeneration(supabase, user.id, "build", project.id, {
+    plan,
+    audience,
+  });
   if (!limit.allowed) {
     await supabase
       .from("projects")
@@ -104,7 +109,7 @@ export async function POST(
         app_started_at: project.app_started_at,
       })
       .eq("id", id);
-    return NextResponse.json({ error: limit.message }, { status: 429 });
+    return NextResponse.json(limitResponseBody(limit), { status: 429 });
   }
 
   after(() =>
@@ -117,7 +122,7 @@ export async function POST(
         idea: project.idea,
         brief: project.generated_brief!,
       },
-      { previousHtml: project.app_html, fixErrors }
+      { previousHtml: project.app_html, fixErrors, model: appBuildModelFor(plan) }
     )
   );
 

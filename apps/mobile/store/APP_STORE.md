@@ -105,8 +105,9 @@ app builder,ai,idea,no code,game maker,prototype,planner,mvp,blueprint,startup,d
 | User Content → **Other User Content** (ideas, plans, built apps) | Yes | Yes | No | App Functionality |
 | Identifiers → **User ID** | Yes | Yes | No | App Functionality |
 | Usage Data → **Product Interaction** (daily plan/build counts for limits) | Yes | Yes | No | App Functionality |
+| Purchases → **Purchase History** (plan and status of a subscription bought on the website) | Yes | Yes | No | App Functionality |
 
-Everything else (location, contacts, health, financial info, browsing history, diagnostics, advertising data) is **not collected**. **No tracking.**
+Everything else (location, contacts, health, financial info such as card details (handled by Stripe on the website only), browsing history, diagnostics, advertising data) is **not collected**. **No tracking.**
 
 ### Age Rating
 Answer the questionnaire honestly. BuildBrief has no violence, mature, gambling, medical or contest content, and **no content is shared between users** (projects are private). Choose "No" for unrestricted web access: there's no web browser, and links from built apps open in the system browser.
@@ -122,11 +123,13 @@ How to test (demo account provided):
 1. Sign in. The demo account already has a project with a plan and a built app.
 2. Open the project to see its plan (Overview, Features, Tasks, Blueprint tabs). Tasks can be checked off and sync to our website.
 3. "Build App" tab → "Open my app" plays the prototype that BuildBrief generated from the plan.
-4. Create tab → pick a template → "Generate Blueprint" creates a new plan (about a minute; each account can make 5 plans and 5 app builds per day).
+4. Create tab → pick a template → "Generate Blueprint" creates a new plan (about a minute; a free account can make 5 plans and 5 app builds per day).
 
 About "Build App": it generates a self-contained HTML/JavaScript prototype of the user's own idea. It is shown in a sandboxed WKWebView with no access to native APIs, the user's session or other users' content, and it does not change the app's own features (Guideline 4.7). Users can also export it as a file.
 
-Account deletion: Settings → Delete account (permanently deletes the account and all data).
+Paid plans: BuildBrief is free to download. Optional Pro and Pro+ plans are sold only on our website. The app contains no purchasing and no links or calls to action for buying elsewhere; it only shows the plan and daily allowances the signed-in account already has (Guideline 3.1.3(f), free stand-alone companion app).
+
+Account deletion: Settings → Delete account (permanently deletes the account and all data, and cancels any plan bought on the website).
 Sign-in is email/password only (no third-party login), so Sign in with Apple isn't required.
 ```
 
