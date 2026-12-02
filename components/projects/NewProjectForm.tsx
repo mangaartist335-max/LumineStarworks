@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Sparkles } from "lucide-react";
@@ -19,6 +20,7 @@ export function NewProjectForm() {
   const [extraRequirements, setExtraRequirements] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [canUpgrade, setCanUpgrade] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -50,6 +52,7 @@ export function NewProjectForm() {
       if (!res.ok) {
         playSfx("error");
         setError(data.error || "Something went wrong. Please try again.");
+        setCanUpgrade(!!data.upgrade);
         setSubmitting(false);
         return;
       }
@@ -149,7 +152,17 @@ export function NewProjectForm() {
         {error && (
           <div className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3.5 py-3 text-sm text-danger">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            {error}
+            <span>
+              {error}
+              {canUpgrade && (
+                <>
+                  {" "}
+                  <Link href="/pricing" className="font-medium underline underline-offset-2">
+                    See plans
+                  </Link>
+                </>
+              )}
+            </span>
           </div>
         )}
 

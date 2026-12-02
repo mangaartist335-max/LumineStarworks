@@ -11,3 +11,10 @@ export const MISSING_APP_MIGRATION_MESSAGE =
 export function isMissingColumnError(error: { code?: string } | null): boolean {
   return !!error?.code && MISSING_COLUMN_CODES.has(error.code);
 }
+
+// "That table doesn't exist" (Postgres / PostgREST): a migration hasn't run.
+const MISSING_TABLE_CODES = new Set(["42P01", "PGRST205"]);
+
+export function isMissingTableError(error: { code?: string } | null): boolean {
+  return !!error?.code && MISSING_TABLE_CODES.has(error.code);
+}

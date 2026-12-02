@@ -2,6 +2,7 @@ import { apiPost } from "./api";
 import { readCache, removeCache, writeCache } from "./cache";
 import { supabase } from "./supabase";
 import type { BuildBrief, BuildPlan, ProjectRow, ProjectStatus, ProjectType } from "@/shared/types";
+import { PLANS, effectivePlan, type PlanId } from "@/shared/plans";
 
 /** A lightweight row for lists (no full blueprint or built app). */
 export interface ProjectSummary {
@@ -251,13 +252,43 @@ export async function savePushToken(token: string | null): Promise<void> {
   await supabase.from("profiles").update({ expo_push_token: token }).eq("id", id);
 }
 
+/**
+ * Deletes the account through the server, which cancels any paid plan in
+ * Stripe first so nobody keeps getting billed.
+ */
 export async function deleteMyAccount(): Promise<void> {
-  const { error } = await supabase.rpc("delete_my_account");
-  if (error) {
-    throw new Error(
-      error.code === "PGRST202"
-        ? "Account deletion isn't set up on the server yet. Please try again later."
-        : "Couldn't delete your account. Please try again."
-    );
-  }
+  await apiPost<{ deleted: boolean }>("/api/account/delete");
+}
+
+export interface PlanUsage {
+  plan: PlanId;
+  blueprints: { used: number; limit: number };
+  builds: { used: number; limit: number };
+}
+
+/** The signed-in user's plan and how much of today's allowance they've used. */
+export async function getPlanUsage(): Promise<PlanUsage> {
+  const { data: userData } = await supabase.auth.getUser();
+  const id = userData.user?.id;
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const count = (kinds: string[]) =>
+    supabase
+      .from("generation_events")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", id ?? "")
+      .in("kind", kinds)
+      .gte("created_at", since)
+      .abortSignal(timeout(15000));
+  const [sub, blueprints, builds] = await Promise.all([
+    supabase.from("subscriptions").select("plan, status").eq("user_id", id ?? "").abortSignal(timeout(15000)).maybeSingle(),
+    count(["create", "regenerate"]),
+    count(["build"]),
+  ]);
+  // Before the server's billing update the table doesn't exist: that's Free.
+  const plan = effectivePlan(sub.error ? null : (sub.data as { plan: PlanId; status: string } | null));
+  return {
+    plan,
+    blueprints: { used: blueprints.count ?? 0, limit: PLANS[plan].blueprintsPerDay },
+    builds: { used: builds.count ?? 0, limit: PLANS[plan].buildsPerDay },
+  };
 }

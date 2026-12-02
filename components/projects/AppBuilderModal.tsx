@@ -76,6 +76,7 @@ export function AppBuilderModal({
   // Errors the app reported while being used, since the preview last loaded.
   const [appErrors, setAppErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [canUpgrade, setCanUpgrade] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const reloadPreview = useCallback(() => {
@@ -160,6 +161,7 @@ export function AppBuilderModal({
         body: JSON.stringify(next === "fix" ? { fixErrors: appErrors } : {}),
       });
       const data = await res.json().catch(() => ({}));
+      setCanUpgrade(!res.ok && !!data.upgrade);
       if (!res.ok) throw new Error(data.error || "Couldn't start the build. Please try again.");
       setJob(next);
       setIsBuilding(true);
@@ -230,7 +232,9 @@ export function AppBuilderModal({
           </button>
         </div>
 
-        {error && showPreview && <ErrorBox message={error} className="mx-4 mt-3 sm:mx-5" />}
+        {error && showPreview && (
+          <ErrorBox message={error} upgrade={canUpgrade} className="mx-4 mt-3 sm:mx-5" />
+        )}
         {notice && showPreview && !error && (
           <NoticeBox message={notice} onDismiss={() => setNotice(null)} className="mx-4 mt-3 sm:mx-5" />
         )}
@@ -270,6 +274,7 @@ export function AppBuilderModal({
             <IdleState
               projectName={project.name}
               error={error}
+              upgrade={canUpgrade}
               starting={starting}
               onBuild={handleBuild}
             />
@@ -309,7 +314,15 @@ function DeviceButton({
   );
 }
 
-function ErrorBox({ message, className }: { message: string; className?: string }) {
+function ErrorBox({
+  message,
+  upgrade,
+  className,
+}: {
+  message: string;
+  upgrade?: boolean;
+  className?: string;
+}) {
   return (
     <div
       className={cn(
@@ -318,7 +331,17 @@ function ErrorBox({ message, className }: { message: string; className?: string 
       )}
     >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-      {message}
+      <span>
+        {message}
+        {upgrade && (
+          <>
+            {" "}
+            <a href="/pricing" className="font-medium underline underline-offset-2">
+              See plans
+            </a>
+          </>
+        )}
+      </span>
     </div>
   );
 }
@@ -407,11 +430,13 @@ function FixBanner({
 function IdleState({
   projectName,
   error,
+  upgrade,
   starting,
   onBuild,
 }: {
   projectName: string;
   error: string | null;
+  upgrade: boolean;
   starting: boolean;
   onBuild: () => void;
 }) {
@@ -433,7 +458,7 @@ function IdleState({
         <li>🔊 Sound effects, with a mute button</li>
         <li>📦 One file you can share or keep building on</li>
       </ul>
-      {error && <ErrorBox message={error} className="mt-6 max-w-md" />}
+      {error && <ErrorBox message={error} upgrade={upgrade} className="mt-6 max-w-md" />}
       <Button size="lg" className="mt-7" onClick={onBuild} disabled={starting}>
         {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
         {error ? "Try again" : "Build my app"}

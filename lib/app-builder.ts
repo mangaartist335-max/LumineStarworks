@@ -2,11 +2,11 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import {
   BriefGenerationError,
-  MAX_TOKENS,
   MODEL,
   anthropicErrorMessage,
   client,
   isRetryable,
+  maxTokensFor,
   sleep,
 } from "@/lib/anthropic";
 import { findAppProblems, problemScore } from "@/lib/app-checks";
@@ -91,6 +91,7 @@ const TOO_BIG_MESSAGE =
   "The app got too big to finish in one go. Try building again: each build comes out a little different.";
 
 interface ClaudeRequest {
+  model: string;
   system: string;
   messages: Anthropic.MessageParam[];
   maxTokens: number;
@@ -99,7 +100,7 @@ interface ClaudeRequest {
 
 const timeLeft = (deadline: number) => deadline - Date.now();
 
-async function requestClaude({ system, messages, maxTokens, deadline }: ClaudeRequest): Promise<Anthropic.Message> {
+async function requestClaude({ model, system, messages, maxTokens, deadline }: ClaudeRequest): Promise<Anthropic.Message> {
   const anthropic = client();
   let lastError: unknown;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -108,7 +109,7 @@ async function requestClaude({ system, messages, maxTokens, deadline }: ClaudeRe
     const signal = AbortSignal.timeout(remaining);
     try {
       const stream = anthropic.messages.stream(
-        { model: MODEL, max_tokens: maxTokens, system, messages },
+        { model, max_tokens: maxTokens, system, messages },
         { signal }
       );
       return await stream.finalMessage();
@@ -183,8 +184,14 @@ Rules:
  * One repair round: Claude replies with small find/replace edits, which are
  * applied here. Returns null when nothing could be applied.
  */
-async function repairOnce(html: string, problems: string[], deadline: number): Promise<string | null> {
+async function repairOnce(
+  html: string,
+  problems: string[],
+  deadline: number,
+  model: string
+): Promise<string | null> {
   const message = await requestClaude({
+    model,
     system: REPAIR_SYSTEM_PROMPT,
     maxTokens: REPAIR_MAX_TOKENS,
     deadline,
@@ -208,7 +215,7 @@ async function repairOnce(html: string, problems: string[], deadline: number): P
  * time allows, has Claude fix them. Never makes an app worse: a repair that
  * leaves more serious problems than before is thrown away.
  */
-async function polishApp(html: string, deadline: number): Promise<string> {
+async function polishApp(html: string, deadline: number, model: string): Promise<string> {
   let current = html;
   let problems = findAppProblems(current);
   for (let round = 0; round < MAX_REPAIR_ROUNDS && problems.length; round++) {
@@ -216,7 +223,7 @@ async function polishApp(html: string, deadline: number): Promise<string> {
     console.info("[app-builder.checks]", { round, problems: problems.map((p) => p.message.split("\n")[0]) });
     let repaired: string | null;
     try {
-      repaired = await repairOnce(current, problems.map((p) => p.message), deadline);
+      repaired = await repairOnce(current, problems.map((p) => p.message), deadline, model);
     } catch (error) {
       console.error("[app-builder.polish]", error instanceof Error ? error.message : error);
       break;
@@ -242,12 +249,18 @@ function describeRuntimeError(error: string, lines: string[]): string {
 
 // ---- Entry points ----------------------------------------------------------
 
-export async function buildAppHtml(params: BuildAppParams): Promise<string> {
+/**
+ * `model` overrides ANTHROPIC_MODEL for this build (Pro+ builds with the
+ * premium model when one is configured).
+ */
+export async function buildAppHtml(params: BuildAppParams, model: string = MODEL): Promise<string> {
   const deadline = Date.now() + BUILD_BUDGET_MS;
   const prompt = buildUserPrompt(params);
+  const maxTokens = maxTokensFor(model);
   const first = await requestClaude({
+    model,
     system: SYSTEM_PROMPT,
-    maxTokens: MAX_TOKENS,
+    maxTokens,
     deadline,
     messages: [{ role: "user", content: prompt }],
   });
@@ -258,8 +271,9 @@ export async function buildAppHtml(params: BuildAppParams): Promise<string> {
     // Ran out of room: ask for the rest instead of starting over.
     if (!text || timeLeft(deadline) < MIN_CONTINUE_MS) throw new BriefGenerationError(TOO_BIG_MESSAGE);
     const rest = await requestClaude({
+      model,
       system: SYSTEM_PROMPT,
-      maxTokens: MAX_TOKENS,
+      maxTokens,
       deadline,
       messages: [
         { role: "user", content: prompt },
@@ -278,27 +292,31 @@ export async function buildAppHtml(params: BuildAppParams): Promise<string> {
       "Claude's reply didn't contain a complete app. Please try building again."
     );
   }
-  return polishApp(html, deadline);
+  return polishApp(html, deadline, model);
 }
 
 /**
  * Fixes problems someone ran into while using their app (errors reported by
  * the preview), plus anything the static checks find, without rebuilding.
  */
-export async function fixAppHtml(html: string, reportedErrors: string[]): Promise<string> {
+export async function fixAppHtml(
+  html: string,
+  reportedErrors: string[],
+  model: string = MODEL
+): Promise<string> {
   const deadline = Date.now() + BUILD_BUDGET_MS;
   const lines = html.split("\n");
   const problems = [
     ...reportedErrors.map((error) => `While using the app, the browser reported: ${describeRuntimeError(error, lines)}`),
     ...findAppProblems(html).map((p) => p.message),
   ];
-  const repaired = await repairOnce(html, problems, deadline);
+  const repaired = await repairOnce(html, problems, deadline, model);
   if (!repaired) {
     throw new BriefGenerationError(
       "BuildBrief couldn't find a safe fix this time. Your app is unchanged: try the fix again, or use Rebuild for a fresh version."
     );
   }
-  return polishApp(repaired, deadline);
+  return polishApp(repaired, deadline, model);
 }
 
 /**

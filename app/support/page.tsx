@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalShell } from "@/components/marketing/LegalShell";
-import { DAILY_APP_BUILD_LIMIT, DAILY_GENERATION_LIMIT } from "@/lib/generation-limit";
+import { PLANS } from "@/lib/plans";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -19,7 +19,11 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Are there limits?",
-    a: `To keep things fair, each account can create up to ${DAILY_GENERATION_LIMIT} plans and ${DAILY_APP_BUILD_LIMIT} app builds every 24 hours. Your limit refreshes automatically.`,
+    a: `Each plan has a daily allowance that refreshes automatically over 24 hours: Free includes ${PLANS.free.blueprintsPerDay} plans and ${PLANS.free.buildsPerDay} app builds, Pro ${PLANS.pro.blueprintsPerDay} and ${PLANS.pro.buildsPerDay}, and Pro+ ${PLANS.pro_plus.blueprintsPerDay} and ${PLANS.pro_plus.buildsPerDay}. See the Pricing page for details.`,
+  },
+  {
+    q: "How do I change or cancel my plan?",
+    a: "On the website, go to Settings → Plan & billing → Manage billing. You can switch plans, update your card, download invoices or cancel at any time; a cancelled plan stays active until the end of the period you've paid for. Deleting your account also cancels your plan.",
   },
   {
     q: "A plan or app build didn't finish. What should I do?",

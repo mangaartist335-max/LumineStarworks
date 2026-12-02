@@ -12,7 +12,9 @@ export function LegalShell({ title, subtitle, children }: { title: string; subti
           </Link>
           <nav className="flex gap-5 text-sm text-muted">
             <Link href="/support" className="hover:text-foreground">Support</Link>
+            <Link href="/pricing" className="hover:text-foreground">Pricing</Link>
             <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
+            <Link href="/terms" className="hover:text-foreground">Terms</Link>
           </nav>
         </div>
       </header>

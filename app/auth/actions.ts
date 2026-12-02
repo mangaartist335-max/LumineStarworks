@@ -36,7 +36,9 @@ export async function signInAction(
     };
   }
 
-  redirect(redirectTo.startsWith("/") ? redirectTo : "/dashboard");
+  // Same-site paths only: "//other.site" and "/\\other.site" would leave BuildBrief.
+  const safe = /^\/(?![/\\])/.test(redirectTo) ? redirectTo : "/dashboard";
+  redirect(safe);
 }
 
 export async function signUpAction(
