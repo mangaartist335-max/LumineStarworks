@@ -7,7 +7,8 @@
 //
 // Speed is the browser's own playbackRate (pitch preserved). Pitch is our
 // own AudioWorklet (web/audio/pitch-shifter.js), which changes pitch without
-// touching tempo, so the two combine just like in the desktop app.
+// touching tempo, so the two combine just like in the desktop app. The
+// reverb is a convolution with a room built in reverb_impulse.dart.
 
 import 'dart:async';
 import 'dart:js_interop';
@@ -17,6 +18,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:moneybeats/models/audio_effects.dart';
 import 'package:moneybeats/services/platform_audio_processor.dart';
+import 'package:moneybeats/services/reverb_impulse.dart';
 import 'package:web/web.dart' as web;
 
 class WebAudioProcessor implements PlatformAudioProcessor {
@@ -83,6 +85,8 @@ class WebAudioProcessor implements PlatformAudioProcessor {
   AudioEffectSettings _settings = AudioEffectSettings.original;
   double _volume = 1;
   String? _reverbKey;
+  DateTime? _reverbBuiltAt;
+  Timer? _reverbTimer;
   JSFunction? _listener;
 
   @override
@@ -113,12 +117,23 @@ class WebAudioProcessor implements PlatformAudioProcessor {
     for (final element in early?.toDart ?? const <web.HTMLMediaElement>[]) {
       _attach(element);
     }
+    // Get the pitch shifter loading now, so it's ready before the first
+    // song plays (the context waits, suspended, until then).
+    try {
+      _ensureGraph();
+    } catch (e) {
+      debugPrint('Web Audio could not start yet: $e');
+    }
   }
 
   web.AudioContext _ensureGraph() {
     final existing = _context;
     if (existing != null) return existing;
-    final ctx = web.AudioContext();
+    // A music player: smooth playback matters more than low latency, so
+    // the browser can use bigger audio buffers.
+    final ctx = web.AudioContext(
+      web.AudioContextOptions(latencyHint: 'playback'.toJS),
+    );
     _context = ctx;
     // The play() hook in index.html resumes it on every user-started play.
     web.window.setProperty('__moneybeatsAudioContext'.toJS, ctx);
@@ -138,7 +153,8 @@ class WebAudioProcessor implements PlatformAudioProcessor {
       ..frequency.value = 160;
     _dry = ctx.createGain();
     _wet = ctx.createGain()..gain.value = 0;
-    _reverb = ctx.createConvolver();
+    // The room is already calibrated (same energy as the dry sound).
+    _reverb = ctx.createConvolver()..normalize = false;
     _limiter = ctx.createDynamicsCompressor()
       ..threshold.value = -1
       ..knee.value = 0
@@ -146,8 +162,8 @@ class WebAudioProcessor implements PlatformAudioProcessor {
       ..attack.value = 0.003
       ..release.value = 0.1;
 
-    // Volume, the EQ chain, then bass, then dry/wet, then the limiter.
-    _input.connect(_eq.first);
+    // Volume, (pitch,) the EQ chain, then bass, then dry/wet, then the
+    // limiter. Volume joins the EQ once the pitch shifter is in place.
     for (var i = 0; i < _eq.length - 1; i++) {
       _eq[i].connect(_eq[i + 1]);
     }
@@ -165,15 +181,23 @@ class WebAudioProcessor implements PlatformAudioProcessor {
     web.window.setProperty('__moneybeatsAnalyser'.toJS, analyser);
 
     _applyNow(_settings);
-    if (_caps.pitch) unawaited(_loadPitchShifter(ctx));
+    if (_caps.pitch) {
+      unawaited(_loadPitchShifter(ctx));
+    } else {
+      _input.connect(_eq.first);
+    }
     return ctx;
   }
 
   /// Loads the pitch worklet and slots it in between volume and the EQ.
-  /// Until it's ready (a few milliseconds) the sound goes straight through.
+  /// It always runs (passing the song through untouched at 0 semitones), so
+  /// the sound never jumps when it arrives or when the pitch moves.
   Future<void> _loadPitchShifter(web.AudioContext ctx) async {
     try {
-      await ctx.audioWorklet.addModule(_workletUrl).toDart;
+      await ctx.audioWorklet
+          .addModule(_workletUrl)
+          .toDart
+          .timeout(const Duration(seconds: 10));
       final node = web.AudioWorkletNode(
         ctx,
         _workletName,
@@ -188,11 +212,11 @@ class WebAudioProcessor implements PlatformAudioProcessor {
         'pitch'.toJS,
       );
       _pitchParam!.value = _settings.pitchFactor;
-      _input.disconnect();
       _input.connect(node);
       node.connect(_eq.first);
     } catch (e) {
       debugPrint('The pitch shifter could not start: $e');
+      _input.connect(_eq.first);
       _setCaps(_caps.copyWith(pitch: false, pitchNote: _noPitchNote));
     }
   }
@@ -252,36 +276,46 @@ class WebAudioProcessor implements PlatformAudioProcessor {
     if (s.hasReverb) _updateImpulse(ctx, s);
   }
 
-  /// A decaying stereo noise tail shaped by decay time and room size.
+  /// Builds the room for the current space, decay and size. While a slider
+  /// is moving, rebuilds at most every 150 ms (and once more when it stops).
   void _updateImpulse(web.AudioContext ctx, AudioEffectSettings s) {
     final key =
         '${s.reverbType.name}:${s.reverbDecay.toStringAsFixed(2)}:'
         '${s.reverbRoomSize.toStringAsFixed(2)}';
     if (key == _reverbKey) return;
+    const pause = Duration(milliseconds: 150);
+    final last = _reverbBuiltAt;
+    final now = DateTime.now();
+    if (last != null && _reverb.buffer != null && now.difference(last) < pause) {
+      _reverbTimer?.cancel();
+      _reverbTimer = Timer(pause, () {
+        final latest = _settings;
+        if (_context != null && latest.hasReverb) {
+          _updateImpulse(_context!, latest);
+        }
+      });
+      return;
+    }
+    _reverbTimer?.cancel();
     _reverbKey = key;
-    final rate = ctx.sampleRate;
-    final decay = s.reverbDecay.clamp(0.2, 8.0);
-    final preDelay = 0.004 + s.reverbRoomSize * 0.03;
-    final length = ((preDelay + decay) * rate).round();
-    final buffer = ctx.createBuffer(2, length, rate);
-    final random = math.Random(key.hashCode);
-    final start = (preDelay * rate).round();
-    for (var channel = 0; channel < 2; channel++) {
-      final data = buffer.getChannelData(channel).toDart;
-      for (var i = start; i < length; i++) {
-        final t = (i - start) / rate;
-        // -60 dB at the decay time; bigger rooms sound smoother.
-        final envelope = math.exp(-6.9 * t / decay);
-        final noise = random.nextDouble() * 2 - 1;
-        data[i] = noise * envelope;
-      }
-      buffer.copyToChannel(data.toJS, channel);
+    _reverbBuiltAt = now;
+    final channels = reverbImpulse(
+      sampleRate: ctx.sampleRate,
+      type: s.reverbType,
+      decay: s.reverbDecay,
+      roomSize: s.reverbRoomSize,
+      seed: key.hashCode,
+    );
+    final buffer = ctx.createBuffer(2, channels.first.length, ctx.sampleRate);
+    for (var channel = 0; channel < channels.length; channel++) {
+      buffer.copyToChannel(channels[channel].toJS, channel);
     }
     _reverb.buffer = buffer;
   }
 
   @override
   Future<void> dispose() async {
+    _reverbTimer?.cancel();
     final listener = _listener;
     if (listener != null) {
       web.window.removeEventListener('moneybeats-audio-element', listener);

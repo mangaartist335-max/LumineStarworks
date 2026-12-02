@@ -891,14 +891,26 @@ moneybeats/
   When nothing is changed, the chain is empty.
 - **Web:** one Web Audio graph behind the player's `<audio>` element:
   - speed: the browser's own `playbackRate`, with pitch kept
-  - pitch: an AudioWorklet (`web/audio/pitch-shifter.js`). Two read heads sweep
-    a short buffer at the new rate and crossfade with a Hann window, so pitch
-    moves without touching tempo. At 0 semitones the sound passes straight
-    through. If a browser can't load it, the Studio says pitch isn't available
-    there and everything else keeps working.
+  - pitch: an AudioWorklet (`web/audio/pitch-shifter.js`). A phase-locked
+    phase vocoder stretches the song in time by the pitch factor (each note's
+    spectral peak carries its phase on smoothly, with the bins around it
+    locked to it, so held notes stay steady), then a windowed-sinc resampler
+    plays it back at the matching speed, which restores the length and moves
+    the pitch. Drum hits take their phases straight from the song so they
+    stay punchy, and anything that would land above the audible range is
+    filtered out first. At 0 semitones it gives back the untouched song (about
+    85 ms later), so moving the slider through 0 never skips or clicks. If a
+    browser can't load it, the Studio says pitch isn't available there and
+    everything else keeps working.
   - EQ: ten peaking filters; bass: a low shelf at 160 Hz
-  - reverb: a generated convolution tail, mixed wet/dry
+  - reverb: a convolution with a generated room
+    (`lib/services/reverb_impulse.dart`): early reflections sized to the room,
+    then a tail that builds up smoothly and loses its highs faster than its
+    lows. The room carries the same energy as the dry sound, so the mix
+    slider sets how much space you hear.
   - limiter: a fast compressor
+  - the audio context asks for playback-sized buffers, which keeps the sound
+    smooth on slower phones
 - **iOS:** AVPlayer handles speed (with pitch kept). Pitch, EQ, bass and reverb
   need an AVAudioEngine-based player, see the roadmap.
 
@@ -971,9 +983,8 @@ moneybeats/
 | Compare original with pitch +5 kept | 440.0 Hz | 440 Hz |
 | Big EQ boost, peak level | under full scale (test requires < 99%) | no clipping |
 
-- **Web:** `tool/web_e2e.js` passes all 35 checks in Chromium, both against a
-  local server and against the website's own production build (`next build`,
-  `next start`):
+- **Web:** `tool/web_e2e.js` passes all 46 checks in Chromium against the
+  published build (`public/moneybeats`, served locally):
 
 | Check | Measured |
 | --- | --- |
@@ -981,7 +992,9 @@ moneybeats/
 | Playback | from browser storage (blob URL) |
 | Bass Boosted | +20.3 dB bass vs treble, peak well under full scale |
 | Nightcore speed | 1.25×, still 441 Hz |
-| Reverb in the gaps between beeps | −120 dB dry, −34 dB wet |
+| Highest / Lowest pitch | 877.5 Hz / 220.7 Hz, the original note gone |
+| Held note while pitch-shifted | level steady to 0.02 dB (880 Hz) and 0.06 dB (220 Hz) |
+| Reverb in the gaps between beeps | −120 dB dry, −24 dB wet (tail 10 dB under the beeps) |
 | Mute from Now Playing | −8.8 dB → silence, back again on Unmute |
 | After a reload | library, Studio sound and playback all restored |
 | Listening Activity | a song played to the end counted as completed and listed in history |

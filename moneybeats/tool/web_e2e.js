@@ -157,6 +157,26 @@ async function rmsSpread(page, ms) {
     return [levels[Math.floor(levels.length * 0.1)], levels[Math.floor(levels.length * 0.9)]];
   }, ms);
 }
+// How steady the level is: the spread (dB) of 20 ms loudness readings over
+// [ms]. A held note should barely move.
+async function steadiness(page, ms) {
+  return page.evaluate(async (ms) => {
+    const a = window.__moneybeatsAnalyser;
+    const win = Math.round(a.context.sampleRate * 0.02);
+    const buf = new Float32Array(a.fftSize);
+    const levels = [];
+    const end = performance.now() + ms;
+    while (performance.now() < end) {
+      a.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (let i = buf.length - win; i < buf.length; i++) sum += buf[i] * buf[i];
+      levels.push(10 * Math.log10(sum / win + 1e-12));
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    const mean = levels.reduce((x, y) => x + y, 0) / levels.length;
+    return Math.sqrt(levels.reduce((x, y) => x + (y - mean) ** 2, 0) / levels.length);
+  }, ms);
+}
 async function waitPlaying(page, ms = 10000) {
   const end = Date.now() + ms;
   let a = null;
@@ -287,6 +307,10 @@ async function playSong(page, title) {
     if (target !== 440) {
       check(atTarget - atOriginal > 20, `at ${target} Hz the shifted note is clean (the original note is gone)`, `${atTarget.toFixed(0)} dB vs ${atOriginal.toFixed(0)} dB at 440 Hz`);
       check(atTarget > -50, `the shifted tone stays loud at ${target} Hz`, `${atTarget.toFixed(1)} dB`);
+      await restart(page);
+      await sleep(400);
+      const wobble = await steadiness(page, 1500);
+      check(wobble < 0.5, `the shifted note holds a steady level at ${target} Hz (no wobble)`, `${wobble.toFixed(2)} dB spread`);
       await page.screenshot({ path: SHOTS + `/web_e2e_pitch_${target}.png` });
     }
   }
@@ -303,6 +327,7 @@ async function playSong(page, title) {
   a = await playSong(page, 'Tone Bursts');
   const [wetQuiet, wetLoud] = await rmsSpread(page, 2500);
   check(wetQuiet - dryQuiet > 30, 'reverb fills the gaps between beeps', `gaps ${dryQuiet.toFixed(0)} dB dry, ${wetQuiet.toFixed(0)} dB wet; beeps ${dryLoud.toFixed(0)} / ${wetLoud.toFixed(0)} dB`);
+  check(wetLoud - wetQuiet < 18, 'the reverb is clearly audible, not buried under the song', `tail ${(wetLoud - wetQuiet).toFixed(0)} dB under the beeps`);
   await tapText(page, /^Studio$/);
   await sleep(800);
   await tapText(page, /^Original preset/);
