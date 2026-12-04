@@ -82,7 +82,8 @@ export default function TermsPage() {
 
       <h2>Contact</h2>
       <p>
-        Questions? Visit our <Link href="/support">Support</Link> page.
+        Questions? Email <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a> or visit our{" "}
+        <Link href="/support">Support</Link> page.
       </p>
     </LegalShell>
   );
