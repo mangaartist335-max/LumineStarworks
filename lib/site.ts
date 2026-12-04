@@ -3,7 +3,7 @@
 export const SITE = {
   name: "BuildBrief",
   url: "https://buildbrief-beta.vercel.app",
-  // Shown on the Support and Privacy pages. Set this before App Store review.
-  supportEmail: "",
+  // Public contact address, shown on the Support, Privacy and Terms pages.
+  supportEmail: "mangaartist335@gmail.com",
   policyUpdated: "November 25, 2026",
 };
