@@ -26,7 +26,7 @@ export function DisplayNameForm({ displayName }: { displayName: string }) {
         />
       </div>
       {state.error && (
-        <div className="flex items-center gap-2 text-sm text-danger">
+        <div role="alert" className="flex items-center gap-2 text-sm text-danger">
           <AlertCircle className="h-4 w-4" />
           {state.error}
         </div>

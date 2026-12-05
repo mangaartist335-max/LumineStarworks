@@ -77,8 +77,8 @@ export function PlanCards({
             >
               {featured && (
                 <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full accent-gradient px-2.5 py-0.5 text-xs font-medium text-white">
-                  <Sparkles className="h-3 w-3" />
-                  Most popular
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  Recommended
                 </span>
               )}
               <div className="flex items-center justify-between gap-2">
@@ -92,12 +92,12 @@ export function PlanCards({
               <p className="mt-1 text-sm text-muted">{plan.tagline}</p>
               <p className="mt-5 flex items-baseline gap-1">
                 <span className="text-4xl font-semibold tracking-tight">{formatPrice(plan)}</span>
-                <span className="text-sm text-muted">/month</span>
+                <span className="text-sm text-muted">USD / month</span>
               </p>
               <ul className="mt-6 flex-1 space-y-2.5 text-sm">
                 {highlights.map((h) => (
                   <li key={h} className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
                     <span className="text-foreground">{h}</span>
                   </li>
                 ))}

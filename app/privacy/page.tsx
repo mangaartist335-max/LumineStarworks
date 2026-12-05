@@ -1,146 +1,237 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LegalShell } from "@/components/marketing/LegalShell";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — BuildBrief",
-  description: "How BuildBrief collects, uses and protects your information.",
+  description: "What BuildBrief collects, why, who processes it, and the choices you have.",
 };
 
+// Every statement here describes how BuildBrief actually works. If the app
+// changes (a new provider, analytics, marketing email…), update this page
+// in the same change. Items flagged for legal review are listed in
+// PRODUCTION_READINESS.md.
 export default function PrivacyPage() {
   const email = SITE.supportEmail;
   return (
     <LegalShell title="Privacy Policy" subtitle={`Last updated ${SITE.policyUpdated}`}>
       <p>
-        BuildBrief (&ldquo;we&rdquo;, &ldquo;us&rdquo;) helps you turn ideas into project plans and
-        working app prototypes, on the web and in our iOS and Android apps. This policy explains what
-        information we collect, why, and the choices you have. In short: we only use your information
-        to run BuildBrief for you. We don&apos;t sell it, we don&apos;t show ads, and we don&apos;t
-        track you across other apps or websites.
+        BuildBrief is made and operated by <strong>{SITE.company}</strong> (&ldquo;we&rdquo;,
+        &ldquo;us&rdquo;). It turns your ideas into project plans (&ldquo;blueprints&rdquo;) and
+        working app prototypes, on the web and in our mobile app. This policy explains what
+        information we collect, why, who helps us process it, and the choices you have.
+      </p>
+      <p>
+        <strong>In short:</strong> we collect only what we need to run BuildBrief for you. We
+        don&apos;t sell your information, we don&apos;t show ads, and we don&apos;t use analytics or
+        tracking cookies.
       </p>
 
-      <h2>Information we collect</h2>
+      <h2>Who is responsible</h2>
+      <p>
+        {SITE.company} is responsible for the personal information described here. Questions,
+        requests or complaints go to our privacy contact at{" "}
+        <a href={`mailto:${email}`}>{email}</a>.
+      </p>
+
+      <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>Account details:</strong> your email address, an optional display name, and your
-          password (stored securely by our authentication provider; we never see it in plain text).
+          <strong>Account details:</strong> your email address and password, and a display name if
+          you give one (otherwise we use the first part of your email). Passwords are stored in
+          scrambled (hashed) form by our sign-in provider; we never see them in plain text. When you
+          sign up we also record that you accepted our Terms and confirmed you meet the minimum
+          age, and when.
         </li>
         <li>
-          <strong>Your projects:</strong> the ideas and details you type in, the plans
-          (&ldquo;blueprints&rdquo;) and apps BuildBrief generates for you, your task checklist
-          progress, and project settings such as name and status.
+          <strong>Your projects:</strong> the ideas and details you type in, the blueprints and apps
+          BuildBrief generates, your task checklist progress, and edits you make.
         </li>
         <li>
-          <strong>Usage limits:</strong> a record of when you generate plans or build apps, so we can
-          apply fair daily limits.
+          <strong>Usage records:</strong> a short entry each time you generate a blueprint or build
+          or fix an app (what kind, when, and for which project). We use these to apply your
+          plan&apos;s daily limits.
         </li>
         <li>
-          <strong>Notifications (mobile app):</strong> if you allow notifications, a push token for
-          your device, used only to tell you when a plan or app has finished.
+          <strong>Subscription details (if you subscribe):</strong> your plan, its status and
+          renewal date, and the customer and subscription references our payment processor gives
+          us. Card details are entered on Stripe&apos;s secure page and go straight to Stripe; we
+          never see or store them.
         </li>
         <li>
-          <strong>On your device:</strong> the mobile app keeps your sign-in session in your
-          phone&apos;s secure storage, and saved copies of your projects and preferences (theme,
-          sound, haptics) so it works offline. These stay on your device.
+          <strong>Mobile app:</strong> if you turn on notifications, a push token so we can tell you
+          when a blueprint or app is ready. Your sign-in session is kept in your phone&apos;s secure
+          storage, and copies of your projects and settings are saved on the device so the app
+          works offline.
         </li>
         <li>
-          <strong>If you subscribe:</strong> your plan, its status and renewal date, and the
-          customer ID our payment processor gives you. Card details are entered on Stripe&apos;s
-          secure checkout page and go straight to Stripe; BuildBrief never sees or stores them.
+          <strong>Technical information:</strong> like any website, our hosting and database
+          providers receive standard technical details when you use BuildBrief, such as your IP
+          address, browser or device type and the time of each request. These are used to deliver
+          the service and keep it secure, not to profile you.
         </li>
       </ul>
       <p>
-        We don&apos;t collect your location, contacts, photos, microphone or camera data, and we
-        don&apos;t use advertising identifiers or analytics trackers.
+        We don&apos;t collect your date of birth, identity documents, location, contacts, photos,
+        microphone or camera data, and we don&apos;t use advertising identifiers.
       </p>
 
-      <h2>How we use it</h2>
+      <h2>Why we use it</h2>
       <ul>
-        <li>To create and secure your account and keep you signed in.</li>
-        <li>To generate, save and sync your plans and apps across your devices.</li>
-        <li>To send the notifications you asked for, and account emails like password resets.</li>
-        <li>To prevent abuse and keep the service running reliably (for example, daily limits).</li>
-        <li>To process subscription payments and apply your plan&apos;s features.</li>
+        <li>To create your account, keep you signed in and keep it secure (needed to provide the service).</li>
+        <li>To generate, save and sync your blueprints and apps across your devices (needed to provide the service).</li>
+        <li>To apply plan limits and prevent abuse (our legitimate interest in keeping BuildBrief fair and running).</li>
+        <li>To take subscription payments and keep the records the law requires (contract and legal obligations).</li>
+        <li>To send the notifications you turned on, and account emails such as sign-up confirmation and password resets.</li>
+        <li>To answer you when you contact us.</li>
+      </ul>
+      <p>
+        We don&apos;t send marketing emails. If that ever changes, we&apos;ll ask for your
+        permission first, and every such email will have an unsubscribe link.
+      </p>
+
+      <h2>How the AI works with your ideas</h2>
+      <p>
+        Blueprints and apps are generated by AI. When you create or regenerate a blueprint, or build
+        or fix an app, the relevant project details (its name, type, your idea and the other
+        details you entered, and for builds and fixes the blueprint, the app&apos;s code and any
+        error messages) are sent to <strong>Anthropic</strong>, which provides the Claude AI model
+        BuildBrief uses.
+      </p>
+      <ul>
+        <li>
+          Anthropic processes this content as our service provider under its commercial terms and
+          data processing addendum. Those terms say Anthropic may not train its models on this
+          content, and that the results it generates are ours (and, under our Terms, yours).
+        </li>
+        <li>
+          Anthropic may keep content for as long as those terms allow, for example to provide the
+          service, to meet legal obligations, or to detect and prevent misuse.
+        </li>
+        <li>
+          Please don&apos;t include passwords, health information or other sensitive personal details
+          in your ideas: they aren&apos;t needed to plan an app.
+        </li>
+        <li>
+          AI can make mistakes. Check important details before relying on a blueprint or app.
+        </li>
       </ul>
 
       <h2>Services that help us run BuildBrief</h2>
-      <p>We share information only with providers that process it on our behalf:</p>
+      <p>We share information only with providers that help us run BuildBrief:</p>
       <ul>
         <li>
-          <strong>Supabase</strong>: account sign-in and database hosting for your account and
-          projects.
+          <strong>Supabase</strong>: sign-in, account emails (confirmation and password reset) and the
+          database that stores your account and projects.
         </li>
         <li>
           <strong>Vercel</strong>: hosting for the BuildBrief website and its servers.
         </li>
         <li>
-          <strong>Anthropic (Claude)</strong>: the AI that writes your plans and builds your apps. The
-          project details you enter are sent to Anthropic to generate results. Anthropic does not use
-          this data to train its models under its commercial terms.
+          <strong>Anthropic</strong>: the AI that writes blueprints and builds apps, as described above.
         </li>
         <li>
-          <strong>Expo</strong>: delivers push notifications to the mobile app.
+          <strong>Stripe</strong>: payments for Pro and Pro+ plans. Stripe handles your payment
+          details under its own privacy policy.
         </li>
         <li>
-          <strong>Stripe</strong>: payment processing for Pro and Pro+ subscriptions (your email,
-          billing details and payment method, handled under Stripe&apos;s privacy policy).
+          <strong>Expo</strong>, and Apple or Google: delivering push notifications to the mobile
+          app, if you turn them on.
         </li>
       </ul>
       <p>
-        We may also disclose information if required by law, or to protect the safety and rights of
-        our users and BuildBrief.
+        We may also disclose information if the law requires it, to protect the safety and rights of
+        our users or {SITE.company}, or as part of a sale or reorganisation of the business (in which
+        case this policy would continue to apply to your information).
       </p>
 
-      <h2>Your projects stay yours</h2>
+      <h2>Where your information is processed</h2>
       <p>
-        Your projects are private to your account. Database access rules make sure only you can read
-        or change them. Apps you build run in a sealed-off viewer that can&apos;t access your account.
-        If you share an exported file or a built app yourself, it&apos;s up to you who receives it.
+        Our providers run their services in data centres that may be outside your province or
+        country, including in the United States, so your information may be stored and processed
+        there and may be accessible to authorities under those countries&apos; laws.
       </p>
 
-      <h2>Keeping and deleting your data</h2>
+      <h2>Cookies and similar technologies</h2>
       <p>
-        We keep your account and projects until you delete them. You can delete a project at any
-        time, and you can permanently delete your whole account and everything in it from{" "}
-        <strong>Settings → Delete account</strong> on the website or in the app. Deletion is
-        immediate and can&apos;t be undone, and it cancels any paid plan first so you&apos;re not
-        charged again. Our providers may keep encrypted backups for a short period before they are
-        overwritten, and Stripe keeps payment records it&apos;s required to keep by law.
+        We only use essential cookies and storage: to keep you signed in, remember settings you
+        choose, and make the app work offline. There are no analytics, advertising or tracking
+        cookies. Details are in our <Link href="/cookies">Cookie Policy</Link>, and you can review
+        your choices any time under <strong>Cookie preferences</strong> at the bottom of every page.
+      </p>
+
+      <h2>How long we keep it</h2>
+      <ul>
+        <li>Your account, projects and usage records: until you delete them or your account.</li>
+        <li>Deleted projects and accounts are removed from our live database straight away.</li>
+        <li>
+          Our providers may keep backups and technical logs for a limited time under their own
+          policies before they&apos;re overwritten.
+        </li>
+        <li>
+          Stripe keeps payment and invoice records for as long as tax and financial laws require.
+        </li>
+      </ul>
+
+      <h2>Your choices and rights</h2>
+      <ul>
+        <li>
+          <strong>See and download your data:</strong> Settings → Your data → Download my data gives
+          you a copy of your account details, projects and usage records. Each project can also be
+          exported on its own.
+        </li>
+        <li>
+          <strong>Correct it:</strong> edit your display name, projects and blueprints at any time.
+        </li>
+        <li>
+          <strong>Delete it:</strong> delete any project, or your whole account from Settings →
+          Delete account (website or app). Deleting your account cancels any paid plan first, so
+          you&apos;re not charged again.
+        </li>
+        <li>
+          <strong>Change your mind:</strong> turn notifications off in the app or your phone&apos;s
+          settings at any time.
+        </li>
+        <li>
+          <strong>Ask us:</strong> for anything else (a question about how your information is used,
+          or a request we haven&apos;t covered), email <a href={`mailto:${email}`}>{email}</a>. We
+          may need to confirm it&apos;s really you, and we aim to reply within 30 days.
+        </li>
+      </ul>
+      <p>
+        If you&apos;re not satisfied with our answer, you can complain to a privacy regulator: in
+        Canada, the Office of the Privacy Commissioner of Canada (or, in Quebec, the Commission
+        d&apos;accès à l&apos;information); elsewhere, your local data protection authority.
       </p>
 
       <h2>Security</h2>
       <p>
-        Data is sent over encrypted connections (HTTPS). AI and administrative keys are kept on our
-        servers only, never in the apps. No system is perfectly secure, but we work to protect your
-        information.
+        Information travels over encrypted connections (HTTPS). Database rules make sure each
+        account can only reach its own projects. AI, payment and administrative keys stay on our
+        servers and are never put in the apps. Apps that BuildBrief builds run in a sealed-off
+        viewer that can&apos;t reach your account. No system is perfectly secure; if you think
+        you&apos;ve found a problem, please tell us at <a href={`mailto:${email}`}>{email}</a>.
       </p>
 
       <h2>Children</h2>
       <p>
-        BuildBrief is not directed to children under 13, and we don&apos;t knowingly collect
-        information from them. If you believe a child has created an account, contact us and
-        we&apos;ll delete it.
+        You must be at least {SITE.minimumAge} to create a BuildBrief account. We don&apos;t
+        knowingly collect information from anyone younger. If you believe someone under{" "}
+        {SITE.minimumAge} has an account, contact us and we&apos;ll delete it.
       </p>
 
-      <h2>Your choices and rights</h2>
+      <h2>Changes to this policy</h2>
       <p>
-        You can view and edit your projects and display name at any time, turn notifications off in
-        your device or app settings, and delete your account in Settings. Depending on where you
-        live, you may have additional rights to access, correct or delete your information; contact
-        us to use them.
-      </p>
-
-      <h2>Changes</h2>
-      <p>
-        If we change this policy, we&apos;ll update the date above, and for significant changes
-        we&apos;ll let you know in the app or by email.
+        If we change this policy, we&apos;ll update the date at the top. For significant changes
+        we&apos;ll let you know in the app or by email before they take effect.
       </p>
 
       <h2>Contact</h2>
       <p>
-        Questions about privacy?{" "}
-        {email ? <a href={`mailto:${email}`}>{email}</a> : "Contact us through the BuildBrief Support page."}{" "}
-        You can also visit our <a href="/support">Support page</a>.
+        {SITE.company} · <a href={`mailto:${email}`}>{email}</a> ·{" "}
+        <Link href="/support">Support page</Link>
+        {SITE.businessAddress ? ` · ${SITE.businessAddress}` : null}
       </p>
     </LegalShell>
   );

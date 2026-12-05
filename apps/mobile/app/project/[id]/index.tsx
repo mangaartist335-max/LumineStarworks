@@ -270,7 +270,10 @@ export default function Workspace() {
 
             {tab === "blueprint" ? (
               <>
-                <AppText variant="caption">Your complete blueprint. Tap a section to expand it, or copy any part.</AppText>
+                <AppText variant="caption">
+                  Your complete blueprint, written by AI (Anthropic&apos;s Claude) from your description. It can be wrong or
+                  incomplete, so check anything important. Tap a section to expand it, or copy any part.
+                </AppText>
                 {ALL_SECTIONS.map((s, i) => (
                   <BlueprintSection key={s} id={s} brief={brief} collapsible defaultOpen={i < 3} />
                 ))}

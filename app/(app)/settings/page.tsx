@@ -6,6 +6,7 @@ import { signOutAction } from "@/app/auth/actions";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { DeleteAccount } from "@/components/settings/DeleteAccount";
 import { BillingCard } from "@/components/billing/BillingCard";
+import { YourData } from "@/components/settings/YourData";
 import { getSubscription } from "@/lib/entitlements";
 import { getUsageToday } from "@/lib/generation-limit";
 import { effectivePlan } from "@/lib/plans";
@@ -77,6 +78,8 @@ export default async function SettingsPage({
           </form>
         </div>
       </div>
+
+      <YourData />
 
       <div className="mt-6 rounded-xl border border-danger/30 bg-surface p-6">
         <h2 className="text-sm font-semibold text-foreground">Delete account</h2>

@@ -45,9 +45,10 @@ export function DeleteAccount() {
           id="confirm-delete"
           value={confirmText}
           onChange={(e) => setConfirmText(e.target.value)}
-          className="mt-2 w-full rounded-lg border border-border bg-background-elevated px-3 py-2 text-sm outline-none focus:border-accent"
+          autoComplete="off"
+          className="mt-2 w-full rounded-lg border border-border bg-background-elevated px-3 py-2 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent"
         />
-        {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
             Cancel

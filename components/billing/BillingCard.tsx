@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, CreditCard, Loader2, Sparkles } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -23,9 +24,17 @@ export interface BillingCardProps {
   checkoutSuccess: boolean;
 }
 
-function formatDate(iso: string | null) {
+// The server doesn't know the visitor's time zone or language, so the page
+// first shows the date in UTC (matching the server's HTML), then switches to
+// the visitor's own local date once it's running in their browser.
+function formatDate(iso: string | null, local: boolean) {
   if (!iso) return null;
-  return new Date(iso).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+  return new Date(iso).toLocaleDateString(local ? undefined : "en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    ...(local ? {} : { timeZone: "UTC" }),
+  });
 }
 
 export function BillingCard(props: BillingCardProps) {
@@ -34,7 +43,8 @@ export function BillingCard(props: BillingCardProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const details = PLANS[plan];
-  const date = formatDate(periodEnd);
+  const hydrated = useHydrated();
+  const date = formatDate(periodEnd, hydrated);
 
   // Stripe tells BuildBrief about a new plan a few seconds after Checkout
   // (by webhook), so refresh until it shows up.

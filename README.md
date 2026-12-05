@@ -167,6 +167,23 @@ the customer portal, enforced on the server for every AI request. The site
 also installs as an app (PWA). Setup steps, test cards and the go-live
 checklist are in [docs/BILLING.md](docs/BILLING.md).
 
+## Trust, privacy and launch readiness
+
+- Legal pages: `/privacy`, `/terms`, `/refunds`, `/cookies` and `/about`. Business
+  details they share (company, support email, minimum age, terms version) live in
+  `lib/site.ts`.
+- People can download all their data (Settings → Your data) or delete their account.
+- What's done, what was tested, and the decisions and legal review still needed:
+  [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
+- Open-source licences, fonts, icons and assets:
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Tests: `npm test` (unit), `npm run test:db` (database rules, needs Postgres) and
+  `npm run test:billing`. The last one runs the production build against
+  stripe-mock and covers billing, the PWA, security headers, links, accessibility
+  (axe-core), the privacy features, real sign-in, small phone screens, and a
+  walkthrough of the phone app (through its web build, if `apps/mobile` has its
+  packages installed).
+
 ## Project structure
 
 ```

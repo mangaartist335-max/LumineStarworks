@@ -3,10 +3,17 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { SITE } from "@/lib/site";
 
 export interface AuthActionState {
   error: string | null;
   info?: string | null;
+  /**
+   * What the person typed (never the password), sent back so the form keeps
+   * it: React clears a form after it's submitted, and nobody wants to retype
+   * their email because of a typo in the password.
+   */
+  values?: { email?: string; displayName?: string; agreed?: boolean };
 }
 
 export async function signInAction(
@@ -17,8 +24,10 @@ export async function signInAction(
   const password = String(formData.get("password") || "");
   const redirectTo = String(formData.get("redirectTo") || "/dashboard");
 
+  const values = { email };
+
   if (!email || !password) {
-    return { error: "Enter your email and password." };
+    return { error: "Enter your email and password.", values };
   }
 
   const supabase = await createClient();
@@ -33,6 +42,7 @@ export async function signInAction(
         error.message === "Invalid login credentials"
           ? "That email and password don't match an account."
           : error.message,
+      values,
     };
   }
 
@@ -47,13 +57,21 @@ export async function signUpAction(
 ): Promise<AuthActionState> {
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
-  const displayName = String(formData.get("displayName") || "").trim();
+  const displayName = String(formData.get("displayName") || "").trim().slice(0, 80);
+  const agreed = formData.get("agreeTerms") === "yes";
+  const values = { email, displayName, agreed };
 
   if (!email || !password) {
-    return { error: "Enter your email and password." };
+    return { error: "Enter your email and password.", values };
+  }
+  if (!agreed) {
+    return {
+      error: `Please confirm you're ${SITE.minimumAge} or older and agree to the Terms and Privacy Policy.`,
+      values,
+    };
   }
   if (password.length < 8) {
-    return { error: "Password must be at least 8 characters." };
+    return { error: "Password must be at least 8 characters.", values };
   }
 
   const origin = (await headers()).get("origin") || "";
@@ -63,19 +81,26 @@ export async function signUpAction(
     email,
     password,
     options: {
-      data: { display_name: displayName || email.split("@")[0] },
+      data: {
+        display_name: displayName || email.split("@")[0],
+        // A record of what the person agreed to, and when.
+        terms_version: SITE.termsVersion,
+        terms_accepted_at: new Date().toISOString(),
+        age_confirmed: SITE.minimumAge,
+      },
       emailRedirectTo: `${origin}/auth/callback`,
     },
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: error.message, values };
   }
 
   if (!data.session) {
     return {
       error: null,
       info: "Check your inbox to confirm your email, then sign in.",
+      values,
     };
   }
 
@@ -94,6 +119,7 @@ export async function requestPasswordResetAction(
 ): Promise<AuthActionState> {
   const email = String(formData.get("email") || "").trim();
   if (!email) return { error: "Enter your email." };
+  const values = { email };
 
   const origin = (await headers()).get("origin") || "";
   const supabase = await createClient();
@@ -107,5 +133,6 @@ export async function requestPasswordResetAction(
   return {
     error: null,
     info: "If there's an account for that email, a reset link is on its way.",
+    values,
   };
 }
