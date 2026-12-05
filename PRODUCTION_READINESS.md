@@ -105,20 +105,34 @@ Every result below was actually run, and passed, on December 5, 2026, against a 
 | Stripe sync unit tests | part of `npm run test:billing` | All passed |
 | Billing end-to-end (stripe-mock + mock Supabase) | part of `npm run test:billing` | 23 passed |
 | Browser: phone layouts, PWA install, offline | part of `npm run test:billing` | All passed |
-| Browser: site-wide checks (new) | part of `npm run test:billing` (`tests/billing/site.e2e.mjs`) | 13 checks passed (also 8 repeat runs in a row, to rule out timing problems) |
+| Browser: site-wide checks (new) | part of `npm run test:billing` (`tests/billing/site.e2e.mjs`) | 17 checks passed (an earlier 13-check version also passed 8 repeat runs in a row, to rule out timing problems) |
+| Phone app walkthrough (new) | part of `npm run test:billing` (`tests/billing/mobile.e2e.cjs`, uses the app's web build at iPhone size) | 9 checks passed, no console errors |
 | Lint and type check (website) | `npx eslint`, `npx tsc --noEmit` | Clean |
 | Lint and type check (phone app) | in `apps/mobile`: `npx tsc --noEmit`, `npx eslint .` | Clean |
 | Dependency audit | `npm audit` (website, phone app) | See security table |
 
 **Payment test (by the owner, Stripe Sandbox):** a real test-mode checkout upgraded an account to Pro, shown as "until Jan 4, 2027". Stripe's webhook delivered successfully (200) after the keys were rotated. No live charges were made.
 
-### Bugs the new tests found (both fixed)
+### Bugs the new tests and walkthroughs found (all fixed)
 
 - **Draft lost on reload:** the new-project form's first, empty render erased the saved draft. Fixed, and covered by a test.
 - **Dates and times differing between server and browser:**
   - "Updated 5 seconds ago" on project cards, and the renewal date in Settings for people outside UTC, could come out differently on the server and in the browser. That caused a React error in the console.
   - Fixed: project cards now say "just now" for the first minute, and the renewal date shows in the visitor's own time zone.
   - The signed-in tests now run as a visitor in Toronto. With the old code, this test fails every time.
+- **Website on small phones:**
+  - With a long project name, the dashboard, the project page and the app player became wider than the screen. On the smallest phones that pushed the player's Close button off the edge.
+  - Long names now shorten with "…" or wrap, and every page fits a 320px-wide screen (tested).
+- **Website sign-in:**
+  - A wrong password also cleared the email box. The email now stays.
+  - "Sign in" is visible in the phone header (from 360px wide), not only in the menu.
+- **Website accessibility:** password-reset, settings and new-project error messages weren't announced to screen readers. Fixed.
+- **Phone app:**
+  - Home listed the same project twice.
+  - Tapping the word "Create" under the + button did nothing.
+  - The "Social Media Platform" template name was cut off (now "Social Media App").
+  - The Blueprint tab didn't say it was written by AI.
+  - In its browser preview, built apps showed "React Native WebView does not support this platform" and exports failed. They now play in a sandboxed player and download normally. Phones are unchanged.
 
 ### QA flows
 
@@ -126,7 +140,7 @@ Every result below was actually run, and passed, on December 5, 2026, against a 
 |---|---|
 | Browse public pages, links, phone layout | Automated (site + browser tests) |
 | Sign up: agreement required, checked on the server | Automated |
-| Sign up with email confirmation, sign in, password reset | **Not tested in this session** (needs a real Supabase project). Worked before this update; the changes only touched the sign-up form. |
+| Sign up, sign in, sign out, password reset | Automated through the real forms, on the website and the phone app, against a stand-in for Supabase sign-in. **Not tested:** real emails arriving and the confirmation link (needs the real Supabase project). |
 | Create project, draft saved and restored | Automated |
 | Generate a blueprint with the AI | **Not tested in this session** (no Anthropic key in the test environment). Generation code is unchanged apart from input length limits. |
 | View blueprint with AI label | Automated |
@@ -136,10 +150,11 @@ Every result below was actually run, and passed, on December 5, 2026, against a 
 | Webhook updates the plan | Automated + owner's Sandbox test |
 | Manage, switch or cancel in the portal | Automated (portal link). The cancel screen itself is Stripe's. |
 | Daily plan limits | Automated |
-| Download my data | Automated (website). Phone: type-checked only. |
+| Download my data | Automated (website and phone app's web build) |
 | Delete account (with paid plan cancelled) | Automated |
 | Install as an app (PWA), offline screen | Automated |
-| Phone app on a real device | **Not tested in this session.** The phone app's changes are the sign-up agreement box and the Download my data button. |
+| Phone app screens and flows | Automated walkthrough of the app's web build at iPhone size (light mode); dark mode and long names checked by screenshot. |
+| Phone app on a real device | **Not tested in this session.** The phone-only parts (native player, share sheet, notifications, haptics) need a real device or simulator. |
 
 ---
 

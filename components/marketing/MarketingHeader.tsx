@@ -13,7 +13,7 @@ const NAV = [
 export function MarketingHeader({ isAuthed }: { isAuthed: boolean }) {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link href="/" className="flex items-center" aria-label="BuildBrief home">
           <Logo wordmarkClassName="text-[15px]" />
         </Link>
@@ -24,14 +24,16 @@ export function MarketingHeader({ isAuthed }: { isAuthed: boolean }) {
             </Link>
           ))}
         </nav>
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3">
           {isAuthed ? (
             <ButtonLink href="/dashboard" size="sm">
               Go to dashboard
             </ButtonLink>
           ) : (
             <>
-              <ButtonLink href="/auth/sign-in" variant="ghost" size="sm" className="hidden sm:inline-flex">
+              {/* Shown on phones too (from 360px wide), so returning customers
+                  don't have to open the menu to sign in. */}
+              <ButtonLink href="/auth/sign-in" variant="ghost" size="sm" className="hidden px-2.5 min-[360px]:inline-flex sm:px-3">
                 Sign in
               </ButtonLink>
               <ButtonLink href="/auth/sign-up" size="sm">

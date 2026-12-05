@@ -28,6 +28,7 @@ export function SignUpForm() {
           type="text"
           autoComplete="name"
           placeholder="Ada Lovelace"
+          defaultValue={state.values?.displayName}
         />
       </div>
       <div>
@@ -38,6 +39,7 @@ export function SignUpForm() {
           type="email"
           autoComplete="email"
           placeholder="you@example.com"
+          defaultValue={state.values?.email}
           required
         />
       </div>
@@ -61,6 +63,7 @@ export function SignUpForm() {
           name="agreeTerms"
           type="checkbox"
           value="yes"
+          defaultChecked={state.values?.agreed}
           required
           className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)]"
         />

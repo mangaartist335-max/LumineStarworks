@@ -288,6 +288,95 @@ const browser = await chromium.launch();
   await context.close();
 }
 
+// ---- Real sign-in, sign-out and sign-up through the forms, on a phone
+{
+  const context = await browser.newContext({ ...devices["iPhone 14"] });
+  const problems = await watch(context);
+  const page = await context.newPage();
+  await page.goto(`${SITE}/`);
+  await page.locator('header a[href="/auth/sign-in"] >> visible=true').first().click();
+  await page.fill("#email", ALICE.email);
+  await page.fill("#password", "not-the-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.locator('form [role="alert"]').filter({ hasText: "don't match an account" }).waitFor();
+  assert.equal(await page.inputValue("#email"), ALICE.email, "the email stays filled in after a wrong password");
+  await page.fill("#password", "correct-horse-battery");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/dashboard/);
+  await page.getByText("Bubble Pop").first().waitFor();
+  await page.goto(`${SITE}/settings`);
+  await page.getByRole("button", { name: "Sign out" }).last().click();
+  await page.waitForURL((url) => url.pathname === "/");
+  await page.goto(`${SITE}/dashboard`);
+  await page.waitForURL(/\/auth\/sign-in/);
+  console.log("ok - sign in through the form (keeps the email after a wrong password), sign out, and signed-out pages ask to sign in");
+
+  await page.goto(`${SITE}/auth/sign-up`);
+  await page.fill("#displayName", "Sam");
+  await page.fill("#email", "sam@example.test");
+  await page.fill("#password", "a-long-password");
+  await page.check("#agreeTerms");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.locator('form [role="status"]').filter({ hasText: "Check your inbox" }).waitFor();
+  const { signups } = await (await fetch(`${SUPA}/__test/state`)).json();
+  const sam = signups.find((x) => x.email === "sam@example.test");
+  assert.equal(sam?.data.display_name, "Sam");
+  assert.equal(sam?.data.age_confirmed, 16);
+  assert.ok(sam?.data.terms_version && sam?.data.terms_accepted_at, "the agreement is recorded with the account");
+  console.log("ok - sign up through the form records the agreement and asks to confirm the email");
+
+  await page.goto(`${SITE}/auth/forgot-password`);
+  await page.fill("#email", ALICE.email);
+  await page.getByRole("button", { name: /reset/i }).click();
+  await page.locator('form [role="status"]').filter({ hasText: "reset link is on its way" }).waitFor();
+  console.log("ok - password reset form");
+  assert.deepEqual(problems, [], `console errors:\n${problems.join("\n")}`);
+  await context.close();
+}
+
+// ---- Small phones and long project names: nothing wider than the screen
+{
+  const LEO = { id: "44444444-4444-4444-4444-444444444444", email: "leo@example.test", token: "leo-token" };
+  const longNames = [
+    project("dddddddd-0000-4000-8000-000000000001", LEO, "My Wonderful Bubble Popping Adventure Game For Everyone", { app_html: BUILT_APP, app_status: "done" }),
+    project("dddddddd-0000-4000-8000-000000000002", LEO, "BubblePopBubblePopBubblePopBubblePopBubblePop", { app_html: BUILT_APP, app_status: "done" }),
+  ];
+  const current = (await (await fetch(`${SUPA}/__test/state`)).json()).db;
+  await fetch(`${SUPA}/__test/seed`, { method: "POST", body: JSON.stringify({ users: [LEO], tables: { projects: [...current.projects, ...longNames] } }) });
+
+  // Not "mobile" mode: there, browsers zoom out to fit an over-wide page,
+  // which would hide the problem this checks for.
+  const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+  await context.addCookies([sessionCookie(LEO)]);
+  const page = await context.newPage();
+  const tooWide = [];
+  const pages = ["/", "/pricing", "/sample", "/about", "/support", "/privacy", "/terms", "/refunds", "/cookies", "/auth/sign-in", "/auth/sign-up", "/dashboard", "/projects/new", "/settings", ...longNames.map((p) => `/projects/${p.id}`)];
+  for (const path of pages) {
+    await page.goto(`${SITE}${path}`);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    if (width > 320) tooWide.push(`${path} is ${width}px wide`);
+  }
+  for (const p of longNames) {
+    await page.goto(`${SITE}/projects/${p.id}`);
+    await page.getByRole("button", { name: "Open my app" }).first().click();
+    const close = await page.getByRole("button", { name: "Close" }).boundingBox();
+    if (close.x < 0 || close.x + close.width > 320) tooWide.push(`app player's Close button is off screen for "${p.name}"`);
+    await page.keyboard.press("Escape");
+  }
+  assert.deepEqual(tooWide, [], tooWide.join("\n"));
+
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 640 });
+    await context.clearCookies();
+    await page.goto(`${SITE}/`);
+    const signInShown = await page.locator('header a[href="/auth/sign-in"]').first().isVisible();
+    assert.equal(signInShown, width >= 360, `Sign in ${width >= 360 ? "shown" : "in the menu"} at ${width}px`);
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, `header fits at ${width}px`);
+  }
+  console.log(`ok - ${pages.length} pages fit a 320px phone, even with very long project names; the app player's Close button stays on screen; Sign in shows in the phone header from 360px`);
+  await context.close();
+}
+
 // ---- Rate limiting (last: it uses up Alice's export allowance)
 {
   const cookie = sessionCookie(ALICE);

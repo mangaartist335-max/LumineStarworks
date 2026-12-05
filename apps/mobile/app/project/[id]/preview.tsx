@@ -1,14 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as WebBrowser from "expo-web-browser";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Platform, Pressable, ScrollView, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Banner } from "@/components/Misc";
+import { WebAppFrame } from "@/components/WebAppFrame";
 import { JobProgress } from "@/components/workspace/JobProgress";
 import { shareFile } from "@/lib/exporter";
 import { feedback } from "@/lib/feedback";
@@ -52,13 +53,17 @@ export default function Preview() {
     setReloadKey((k) => k + 1);
   }
 
+  const addAppError = useCallback((message: string) => {
+    const text = message.trim().slice(0, 500);
+    if (!text) return;
+    setAppErrors((list) => (list.includes(text) || list.length >= MAX_REPORTED_ERRORS ? list : [...list, text]));
+  }, []);
+
   function onMessage(event: WebViewMessageEvent) {
     try {
       const data = JSON.parse(event.nativeEvent.data) as { type?: unknown; message?: unknown };
       if (data?.type !== APP_ERROR_MESSAGE_TYPE || typeof data.message !== "string") return;
-      const text = data.message.trim().slice(0, 500);
-      if (!text) return;
-      setAppErrors((list) => (list.includes(text) || list.length >= MAX_REPORTED_ERRORS ? list : [...list, text]));
+      addAppError(data.message);
     } catch {
       // Not one of ours: ignore.
     }
@@ -150,25 +155,35 @@ export default function Preview() {
               <Button title="Fix it for me" icon="sparkles" size="sm" fullWidth loading={startingFix} onPress={fix} withFeedback={false} />
             </Animated.View>
           ) : null}
-          <WebView
-            key={reloadKey}
-            source={{ html }}
-            originWhitelist={["about:*", "data:*"]}
-            onMessage={onMessage}
-            onShouldStartLoadWithRequest={(req) => {
-              if (req.url.startsWith("about:") || req.url.startsWith("data:")) return true;
-              if (/^https?:/i.test(req.url)) void WebBrowser.openBrowserAsync(req.url);
-              return false;
-            }}
-            javaScriptEnabled
-            domStorageEnabled
-            allowsInlineMediaPlayback
-            mediaPlaybackRequiresUserAction={false}
-            setSupportMultipleWindows={false}
-            allowFileAccess={false}
-            style={{ flex: 1, backgroundColor: "#fff" }}
-            containerStyle={{ paddingBottom: insets.bottom, marginTop: appErrors.length || message ? 12 : 0 }}
-          />
+          {Platform.OS === "web" ? (
+            <WebAppFrame
+              key={reloadKey}
+              html={html}
+              title={`${name} app`}
+              onAppError={addAppError}
+              marginTop={appErrors.length || message ? 12 : 0}
+            />
+          ) : (
+            <WebView
+              key={reloadKey}
+              source={{ html }}
+              originWhitelist={["about:*", "data:*"]}
+              onMessage={onMessage}
+              onShouldStartLoadWithRequest={(req) => {
+                if (req.url.startsWith("about:") || req.url.startsWith("data:")) return true;
+                if (/^https?:/i.test(req.url)) void WebBrowser.openBrowserAsync(req.url);
+                return false;
+              }}
+              javaScriptEnabled
+              domStorageEnabled
+              allowsInlineMediaPlayback
+              mediaPlaybackRequiresUserAction={false}
+              setSupportMultipleWindows={false}
+              allowFileAccess={false}
+              style={{ flex: 1, backgroundColor: "#fff" }}
+              containerStyle={{ paddingBottom: insets.bottom, marginTop: appErrors.length || message ? 12 : 0 }}
+            />
+          )}
         </>
       )}
     </View>

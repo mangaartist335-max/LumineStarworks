@@ -190,10 +190,12 @@ export function AppBuilderModal({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
       <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative flex h-full max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-border-strong bg-surface shadow-2xl">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 sm:px-5">
-          <div className="mr-auto flex min-w-0 items-center gap-2">
-            <Hammer className="h-4 w-4 shrink-0 text-accent" />
+      {/* min-w-0: never wider than the screen, even with a very long project name. */}
+      <div className="relative flex h-full max-h-[94vh] w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-xl border border-border-strong bg-surface shadow-2xl">
+        {/* One row on every screen: the name shortens with "…" before any button moves. */}
+        <div className="flex items-center gap-1.5 border-b border-border px-3 py-3 sm:gap-2 sm:px-5">
+          <div className="mr-auto flex min-w-0 flex-1 items-center gap-2">
+            <Hammer className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
             <h2 className="truncate text-base font-semibold">{project.name}</h2>
           </div>
 
@@ -225,7 +227,7 @@ export function AppBuilderModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-foreground"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-foreground"
             aria-label="Close"
           >
             <X className="h-4 w-4" aria-hidden="true" />

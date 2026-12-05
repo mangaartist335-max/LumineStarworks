@@ -77,7 +77,16 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
                   <Ionicons name="add" size={30} color="#fff" />
                 </LinearGradient>
               </PressableScale>
-              <AppText variant="caption" style={{ fontSize: 11, fontWeight: "700", color: focused ? colors.accent : colors.muted, marginTop: 2 }}>
+              {/* The label is tappable too, like the other tabs. Screen readers
+                  use the button above, so the label is hidden from them. */}
+              <AppText
+                variant="caption"
+                onPress={onPress}
+                suppressHighlighting
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+                style={{ fontSize: 11, fontWeight: "700", color: focused ? colors.accent : colors.muted, marginTop: 2 }}
+              >
                 Create
               </AppText>
             </View>

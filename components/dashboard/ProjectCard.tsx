@@ -188,7 +188,7 @@ export function ProjectCard({ project }: { project: ProjectRow }) {
         </div>
       </Link>
 
-      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
 
       <Modal
         open={confirmDelete}

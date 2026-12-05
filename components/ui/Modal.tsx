@@ -80,7 +80,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`relative w-full ${maxWidthClassName} max-h-[85vh] overflow-hidden rounded-xl border border-border-strong bg-surface shadow-2xl outline-none`}
+        className={`relative w-full min-w-0 ${maxWidthClassName} max-h-[85vh] overflow-hidden rounded-xl border border-border-strong bg-surface shadow-2xl outline-none`}
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h2 id={titleId} className="text-base font-semibold">

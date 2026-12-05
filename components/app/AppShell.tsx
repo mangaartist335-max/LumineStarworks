@@ -40,7 +40,9 @@ export function AppShell({
         </div>
       )}
 
-      <div className="flex min-h-full flex-1 flex-col">
+      {/* min-w-0 lets long project names shorten with "…" instead of
+          stretching the page wider than a phone screen. */}
+      <div className="flex min-h-full min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-between border-b border-border px-5 md:hidden">
           <Logo wordmarkClassName="text-[15px]" />
           <button

@@ -180,7 +180,9 @@ checklist are in [docs/BILLING.md](docs/BILLING.md).
 - Tests: `npm test` (unit), `npm run test:db` (database rules, needs Postgres) and
   `npm run test:billing`. The last one runs the production build against
   stripe-mock and covers billing, the PWA, security headers, links, accessibility
-  (axe-core) and the privacy features.
+  (axe-core), the privacy features, real sign-in, small phone screens, and a
+  walkthrough of the phone app (through its web build, if `apps/mobile` has its
+  packages installed).
 
 ## Project structure
 
