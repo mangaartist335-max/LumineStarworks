@@ -260,6 +260,12 @@ export async function deleteMyAccount(): Promise<void> {
   await apiPost<{ deleted: boolean }>("/api/account/delete");
 }
 
+/** A copy of everything BuildBrief stores about the signed-in user (JSON). */
+export async function downloadMyData(): Promise<string> {
+  const data = await apiPost<Record<string, unknown>>("/api/account/export");
+  return JSON.stringify(data, null, 2);
+}
+
 export interface PlanUsage {
   plan: PlanId;
   blueprints: { used: number; limit: number };

@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { findAppProblems } from "../lib/app-checks.ts";
 import { applyEdits, parseEditBlocks } from "../lib/app-edits.ts";
+import { buildBriefSchema } from "../lib/brief-schema.ts";
+import { SAMPLE_BLUEPRINT } from "../lib/sample-blueprint.ts";
 
 const wrap = (body) =>
   `<!DOCTYPE html>\n<html>\n<head><title>t</title></head>\n<body>\n${body}\n</body>\n</html>`;
@@ -188,6 +190,11 @@ t("ambiguous find is skipped", () => {
 t("replacement with $ signs stays literal", () => {
   const r = applyEdits("let p = 1;", parseEditBlocks("<<<<<<< FIND\nlet p = 1;\n=======\nlet p = `$${'$&'}`;\n>>>>>>> REPLACE"));
   assert.equal(r.html, "let p = `$${'$&'}`;");
+});
+
+t("the public sample blueprint has exactly the format the AI produces", () => {
+  const parsed = buildBriefSchema.safeParse(SAMPLE_BLUEPRINT);
+  assert.ok(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues.slice(0, 3)));
 });
 
 console.log(`\n${n} tests passed`);

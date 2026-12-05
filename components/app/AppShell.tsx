@@ -52,7 +52,7 @@ export function AppShell({
             <Menu className="h-4.5 w-4.5" />
           </button>
         </header>
-        <main className="flex-1">{children}</main>
+        <main id="main" className="flex-1">{children}</main>
       </div>
     </div>
   );

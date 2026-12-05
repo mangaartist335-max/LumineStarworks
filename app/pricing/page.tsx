@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MarketingHeader } from "@/components/marketing/MarketingHeader";
 import { PlanCards } from "@/components/billing/PlanCards";
-import { Logo } from "@/components/Logo";
+import { SiteFooter } from "@/components/marketing/SiteFooter";
 import { createClient } from "@/lib/supabase/server";
 import { getUserPlan, hasPremiumModel } from "@/lib/entitlements";
 import { isBillingConfigured } from "@/lib/stripe";
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: "What counts as a blueprint or an app build?",
-    a: "Every new plan or regenerated plan is one blueprint. Every Build App, Rebuild or “Fix it for me” is one app build. Allowances refill on a rolling 24-hour basis.",
+    a: "Every new or regenerated blueprint counts as one blueprint. Every Build App, Rebuild or “Fix it for me” counts as one app build. Allowances refill on a rolling 24-hour basis. Everything else (editing, exporting, downloading, playing your apps, the phone app) is unlimited on every plan.",
   },
   {
     q: "Can I cancel any time?",
@@ -47,7 +47,7 @@ export default async function PricingPage({
   return (
     <div className="flex min-h-full flex-col">
       <MarketingHeader isAuthed={!!user} />
-      <main className="flex-1">
+      <main id="main" className="flex-1">
         <section className="bg-radial-glow border-b border-border py-16 sm:py-20">
           <div className="mx-auto max-w-5xl px-6">
             <div className="mx-auto max-w-2xl text-center">
@@ -71,9 +71,18 @@ export default async function PricingPage({
                 premiumModel={hasPremiumModel()}
               />
             </div>
-            <p className="mt-6 text-center text-xs text-muted-foreground">
-              Prices in US dollars. Plans renew monthly until cancelled. Secure payments by Stripe.
-              By subscribing you agree to our <Link href="/terms" className="underline hover:text-foreground">Terms</Link>.
+            <ul className="mx-auto mt-8 grid max-w-3xl gap-x-6 gap-y-2 text-sm text-muted sm:grid-cols-2">
+              <li>• Prices are in US dollars, billed monthly in advance.</li>
+              <li>• Plans renew automatically until you cancel.</li>
+              <li>• Cancel any time in two clicks; you keep your plan until the end of the month you paid for.</li>
+              <li>• Any taxes are shown at checkout before you pay. No set-up or cancellation fees.</li>
+              <li>• Checkout may offer your local currency; your bank may add a conversion fee.</li>
+              <li>• Payments are handled securely by Stripe. We never see your card details.</li>
+            </ul>
+            <p className="mt-6 text-center text-xs text-muted">
+              By subscribing you agree to our{" "}
+              <Link href="/terms" className="underline hover:text-foreground">Terms</Link> and{" "}
+              <Link href="/refunds" className="underline hover:text-foreground">Refund Policy</Link>.
             </p>
           </div>
         </section>
@@ -93,17 +102,7 @@ export default async function PricingPage({
         </section>
       </main>
 
-      <footer className="border-t border-border py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-sm text-muted-foreground sm:flex-row">
-          <Logo wordmarkClassName="text-sm text-muted" />
-          <nav className="flex gap-5">
-            <Link href="/support" className="hover:text-foreground">Support</Link>
-            <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
-            <Link href="/terms" className="hover:text-foreground">Terms</Link>
-          </nav>
-          <p>&copy; {new Date().getFullYear()} BuildBrief</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

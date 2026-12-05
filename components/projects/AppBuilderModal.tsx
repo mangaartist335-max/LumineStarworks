@@ -207,12 +207,12 @@ export function AppBuilderModal({
                   <Monitor className="h-4 w-4" />
                 </DeviceButton>
               </div>
-              <Button variant="ghost" size="sm" onClick={reloadPreview} title="Restart the app">
-                <RotateCw className="h-4 w-4" />
+              <Button variant="ghost" size="sm" onClick={reloadPreview} title="Restart the app" aria-label="Restart the app">
+                <RotateCw className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Restart</span>
               </Button>
-              <Button variant="secondary" size="sm" onClick={handleDownload}>
-                <Download className="h-4 w-4" />
+              <Button variant="secondary" size="sm" onClick={handleDownload} title="Download the app" aria-label="Download the app">
+                <Download className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Download</span>
               </Button>
               <Button size="sm" onClick={handleBuild} disabled={starting}>
@@ -228,7 +228,7 @@ export function AppBuilderModal({
             className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-foreground"
             aria-label="Close"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -463,7 +463,11 @@ function IdleState({
         {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
         {error ? "Try again" : "Build my app"}
       </Button>
-      <p className="mt-3 text-xs text-muted-foreground">Takes about a minute or two.</p>
+      <p className="mt-3 text-xs text-muted">Usually takes a minute or two.</p>
+      <p className="mt-4 max-w-md text-xs text-muted">
+        Built by AI from your blueprint, so each build comes out a little different. It&apos;s a
+        working prototype: test it before sharing it with real users or real data.
+      </p>
     </div>
   );
 }

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# End-to-end billing tests: the real production build of BuildBrief against
+# End-to-end tests: the real production build of BuildBrief against
 # stripe-mock (Stripe's official mock API) and a small mock Supabase.
+# Covers billing, phone layouts and the PWA, plus site-wide checks
+# (security headers, links, accessibility, privacy features).
 #
 # Needs stripe-mock on your PATH (go install github.com/stripe/stripe-mock@latest,
 # or `docker run -p 12111:12111 stripe/stripe-mock`) and Playwright's Chromium.
@@ -35,3 +37,4 @@ for _ in $(seq 1 30); do curl -s -o /dev/null http://localhost:3200/pricing && b
 node tests/billing/sync.unit.cjs
 node tests/billing/billing.e2e.cjs
 node tests/billing/browser.e2e.cjs
+node --experimental-strip-types --no-warnings tests/billing/site.e2e.mjs

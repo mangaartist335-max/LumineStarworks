@@ -16,6 +16,7 @@ import {
   Hammer,
   Play,
   Save,
+  Sparkles,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -464,6 +465,15 @@ export function BuildBriefView({
             (copiedAction === "full" ? "Plan copied to clipboard." : "Copied to clipboard.")}
         </div>
       )}
+
+      <p className="mt-4 flex items-start gap-2 text-xs text-muted">
+        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+        <span>
+          Written by AI (Anthropic&apos;s Claude) from your description. It can be wrong or
+          incomplete, so check anything important before relying on it. Everything here is yours to
+          edit.
+        </span>
+      </p>
 
       {/* Body */}
       <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_220px]">

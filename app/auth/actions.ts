@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { SITE } from "@/lib/site";
 
 export interface AuthActionState {
   error: string | null;
@@ -47,10 +48,16 @@ export async function signUpAction(
 ): Promise<AuthActionState> {
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
-  const displayName = String(formData.get("displayName") || "").trim();
+  const displayName = String(formData.get("displayName") || "").trim().slice(0, 80);
+  const agreed = formData.get("agreeTerms") === "yes";
 
   if (!email || !password) {
     return { error: "Enter your email and password." };
+  }
+  if (!agreed) {
+    return {
+      error: `Please confirm you're ${SITE.minimumAge} or older and agree to the Terms and Privacy Policy.`,
+    };
   }
   if (password.length < 8) {
     return { error: "Password must be at least 8 characters." };
@@ -63,7 +70,13 @@ export async function signUpAction(
     email,
     password,
     options: {
-      data: { display_name: displayName || email.split("@")[0] },
+      data: {
+        display_name: displayName || email.split("@")[0],
+        // A record of what the person agreed to, and when.
+        terms_version: SITE.termsVersion,
+        terms_accepted_at: new Date().toISOString(),
+        age_confirmed: SITE.minimumAge,
+      },
       emailRedirectTo: `${origin}/auth/callback`,
     },
   });
