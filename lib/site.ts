@@ -11,18 +11,22 @@ export const SITE = {
   company: "Lumine StarWorks",
   // Public contact address, shown on the Support, Privacy and Terms pages.
   supportEmail: "mangaartist335@gmail.com",
-  /** Business mailing address, if the owner chooses to publish one. Not provided yet. */
-  businessAddress: "",
-  /** Province/state whose laws govern the Terms. Owner decision, not provided yet. */
-  governingLaw: "",
-  policyUpdated: "December 5, 2026",
   /**
-   * Minimum age to create an account. 16 is a cautious default that avoids
-   * parental-consent rules for younger users (for example COPPA under 13 in
-   * the US and Quebec's under-14 rule); the owner may change it after legal
-   * advice. Shown at sign-up and in the Terms and Privacy Policy.
+   * Business mailing address, if the owner chooses to publish one. The owner
+   * chose "email only for now" (December 6, 2026); add a PO box or mailbox
+   * address here when there is one.
+   */
+  businessAddress: "",
+  /** Province whose laws govern the Terms (owner's decision, December 6, 2026). */
+  governingLaw: "Ontario",
+  policyUpdated: "December 6, 2026",
+  /**
+   * Minimum age to create an account, confirmed by the owner (December 6,
+   * 2026). 16 avoids parental-consent rules for younger users (for example
+   * COPPA under 13 in the US and Quebec's under-14 rule). Shown at sign-up
+   * and in the Terms and Privacy Policy.
    */
   minimumAge: 16,
   /** Bump when the Terms or Privacy Policy change in a meaningful way. */
-  termsVersion: "2026-12-05",
+  termsVersion: "2026-12-06",
 };

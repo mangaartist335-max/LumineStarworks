@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 };
 
 // The refund rule below ("no refunds for partial months, except where the
-// law requires it") is the owner's business decision to confirm; see
-// PRODUCTION_READINESS.md. Statutory rights must always be honoured.
+// law requires it") was confirmed by the owner on December 6, 2026.
+// Statutory rights must always be honoured.
 export default function RefundsPage() {
   const email = SITE.supportEmail;
   return (

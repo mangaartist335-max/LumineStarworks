@@ -138,7 +138,7 @@ export default function TermsPage() {
       <h2>Governing law</h2>
       <p>
         {SITE.governingLaw
-          ? `These terms are governed by the laws of ${SITE.governingLaw}.`
+          ? `These terms are governed by the laws of ${SITE.governingLaw} and the federal laws of Canada that apply there.`
           : "These terms are governed by the laws of the Canadian province where " + SITE.company + " is based, together with the federal laws of Canada that apply there."}{" "}
         If you&apos;re a consumer, you also keep the protection of the mandatory laws of the place
         you live, and you can bring a claim there.
