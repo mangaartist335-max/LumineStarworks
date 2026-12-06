@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ServiceWorker } from "@/components/app/ServiceWorker";
+import { CookieConsent } from "@/components/legal/CookieConsent";
 
 const geistSans = Geist({
   variable: "--font-sans",
@@ -46,8 +47,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
+        <a
+          href="#main"
+          className="sr-only z-[60] rounded-md bg-surface px-3 py-2 text-sm text-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+        >
+          Skip to main content
+        </a>
         {children}
         <ServiceWorker />
+        <CookieConsent />
       </body>
     </html>
   );

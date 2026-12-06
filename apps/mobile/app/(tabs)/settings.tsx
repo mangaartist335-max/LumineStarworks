@@ -18,7 +18,8 @@ import { API_BASE_URL } from "@/lib/config";
 import { feedback, haptic, playSound } from "@/lib/feedback";
 import { registerForPushNotifications, unregisterPushNotifications } from "@/lib/notifications";
 import { ProgressBar } from "@/components/ProgressBar";
-import { deleteMyAccount, getPlanUsage, getProfile, updateDisplayName, type PlanUsage } from "@/lib/projects";
+import { deleteMyAccount, downloadMyData, getPlanUsage, getProfile, updateDisplayName, type PlanUsage } from "@/lib/projects";
+import { shareFile } from "@/lib/exporter";
 import { PLANS } from "@/shared/plans";
 import { useSettings, type MotionMode, type Settings, type ThemeMode } from "@/lib/settings";
 import { supabase } from "@/lib/supabase";
@@ -86,6 +87,21 @@ export default function SettingsScreen() {
   const [deleteText, setDeleteText] = useState("");
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [usage, setUsage] = useState<PlanUsage | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  async function exportData() {
+    setExporting(true);
+    try {
+      const json = await downloadMyData();
+      await shareFile(`buildbrief-data-${new Date().toISOString().slice(0, 10)}.json`, json, "application/json", "public.json");
+      feedback.success();
+    } catch (e) {
+      feedback.error();
+      flash("danger", e instanceof Error ? e.message : "Couldn't prepare your data. Please try again.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -232,6 +248,7 @@ export default function SettingsScreen() {
             await signOut();
           }}
         />
+        <Button title="Download my data" variant="secondary" icon="download-outline" fullWidth loading={exporting} onPress={exportData} />
         <Button title="Delete account" variant="danger" icon="trash-outline" fullWidth onPress={() => setConfirmDelete(true)} />
       </Card>
 

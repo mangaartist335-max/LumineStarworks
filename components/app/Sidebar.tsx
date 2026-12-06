@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Plus, Settings, LogOut } from "lucide-react";
+import { LayoutDashboard, LifeBuoy, Plus, Settings, LogOut } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/app/auth/actions";
@@ -12,6 +12,7 @@ import { InstallAppButton } from "@/components/app/InstallAppButton";
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/support", label: "Help & support", icon: LifeBuoy },
 ];
 
 export function Sidebar({
@@ -44,7 +45,7 @@ export function Sidebar({
         </Link>
       </div>
 
-      <nav className="flex-1 space-y-1 px-4 py-6">
+      <nav aria-label="Main" className="flex-1 space-y-1 px-4 py-6">
         {NAV_ITEMS.map((item) => {
           const active =
             pathname === item.href || pathname.startsWith(item.href + "/");
@@ -53,6 +54,7 @@ export function Sidebar({
               key={item.href}
               href={item.href}
               onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
               className={cn(
                 "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                 active
@@ -60,7 +62,7 @@ export function Sidebar({
                   : "text-muted hover:bg-surface hover:text-foreground"
               )}
             >
-              <item.icon className="h-4 w-4" />
+              <item.icon className="h-4 w-4" aria-hidden="true" />
               {item.label}
             </Link>
           );

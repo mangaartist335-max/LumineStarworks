@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { TOO_MANY_REQUESTS, allowRequest } from "@/lib/rate-limit";
 import { z } from "zod";
 import { getRequestAuth } from "@/lib/supabase/request";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -17,6 +18,9 @@ export async function POST(request: Request) {
   const { supabase, user, audience } = await getRequestAuth(request);
   if (!user) {
     return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  }
+  if (!allowRequest(`checkout:${user.id}`, 10, 60000)) {
+    return NextResponse.json(TOO_MANY_REQUESTS, { status: 429 });
   }
   if (audience !== "web" || !isSameOrigin(request)) {
     return NextResponse.json({ error: "Plans can be changed on the BuildBrief website." }, { status: 403 });

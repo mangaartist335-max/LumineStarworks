@@ -190,10 +190,12 @@ export function AppBuilderModal({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
       <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative flex h-full max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-border-strong bg-surface shadow-2xl">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 sm:px-5">
-          <div className="mr-auto flex min-w-0 items-center gap-2">
-            <Hammer className="h-4 w-4 shrink-0 text-accent" />
+      {/* min-w-0: never wider than the screen, even with a very long project name. */}
+      <div className="relative flex h-full max-h-[94vh] w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-xl border border-border-strong bg-surface shadow-2xl">
+        {/* One row on every screen: the name shortens with "…" before any button moves. */}
+        <div className="flex items-center gap-1.5 border-b border-border px-3 py-3 sm:gap-2 sm:px-5">
+          <div className="mr-auto flex min-w-0 flex-1 items-center gap-2">
+            <Hammer className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
             <h2 className="truncate text-base font-semibold">{project.name}</h2>
           </div>
 
@@ -207,12 +209,12 @@ export function AppBuilderModal({
                   <Monitor className="h-4 w-4" />
                 </DeviceButton>
               </div>
-              <Button variant="ghost" size="sm" onClick={reloadPreview} title="Restart the app">
-                <RotateCw className="h-4 w-4" />
+              <Button variant="ghost" size="sm" onClick={reloadPreview} title="Restart the app" aria-label="Restart the app">
+                <RotateCw className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Restart</span>
               </Button>
-              <Button variant="secondary" size="sm" onClick={handleDownload}>
-                <Download className="h-4 w-4" />
+              <Button variant="secondary" size="sm" onClick={handleDownload} title="Download the app" aria-label="Download the app">
+                <Download className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Download</span>
               </Button>
               <Button size="sm" onClick={handleBuild} disabled={starting}>
@@ -225,10 +227,10 @@ export function AppBuilderModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-foreground"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-foreground"
             aria-label="Close"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -463,7 +465,11 @@ function IdleState({
         {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
         {error ? "Try again" : "Build my app"}
       </Button>
-      <p className="mt-3 text-xs text-muted-foreground">Takes about a minute or two.</p>
+      <p className="mt-3 text-xs text-muted">Usually takes a minute or two.</p>
+      <p className="mt-4 max-w-md text-xs text-muted">
+        Built by AI from your blueprint, so each build comes out a little different. It&apos;s a
+        working prototype: test it before sharing it with real users or real data.
+      </p>
     </div>
   );
 }

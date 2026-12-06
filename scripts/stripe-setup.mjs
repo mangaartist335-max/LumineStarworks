@@ -41,7 +41,7 @@ const PLANS = [
   { plan: "pro", productId: "buildbrief_pro", name: "BuildBrief Pro", amount: 999, lookupKey: "buildbrief_pro_monthly",
     description: "25 blueprints and 20 app builds a day." },
   { plan: "pro_plus", productId: "buildbrief_pro_plus", name: "BuildBrief Pro+", amount: 2000, lookupKey: "buildbrief_pro_plus_monthly",
-    description: "75 blueprints and 60 app builds a day, built with the premium model." },
+    description: "75 blueprints and 60 app builds a day." },
 ];
 
 async function ensureProduct(p) {

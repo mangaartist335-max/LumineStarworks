@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# End-to-end billing tests: the real production build of BuildBrief against
+# End-to-end tests: the real production build of BuildBrief against
 # stripe-mock (Stripe's official mock API) and a small mock Supabase.
+# Covers billing, phone layouts and the PWA, site-wide checks (security
+# headers, links, accessibility, privacy features, real sign-in, small
+# screens) and a walkthrough of the phone app.
 #
 # Needs stripe-mock on your PATH (go install github.com/stripe/stripe-mock@latest,
 # or `docker run -p 12111:12111 stripe/stripe-mock`) and Playwright's Chromium.
@@ -35,3 +38,14 @@ for _ in $(seq 1 30); do curl -s -o /dev/null http://localhost:3200/pricing && b
 node tests/billing/sync.unit.cjs
 node tests/billing/billing.e2e.cjs
 node tests/billing/browser.e2e.cjs
+node --experimental-strip-types --no-warnings tests/billing/site.e2e.mjs
+
+# The phone app, through its web build (needs `npm install` in apps/mobile).
+if [ -d apps/mobile/node_modules ]; then
+  MOBILE_WEB_DIR="$(mktemp -d)/app"
+  (cd apps/mobile && EXPO_PUBLIC_SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL" EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=anon-key \
+    EXPO_PUBLIC_API_BASE_URL=http://localhost:3200 CI=1 npx expo export --platform web --output-dir "$MOBILE_WEB_DIR" > /dev/null)
+  MOBILE_WEB_DIR="$MOBILE_WEB_DIR" node --experimental-strip-types --no-warnings tests/billing/mobile.e2e.cjs
+else
+  echo "skipped - phone app checks (run npm install in apps/mobile to include them)"
+fi

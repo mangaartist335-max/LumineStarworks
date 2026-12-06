@@ -173,7 +173,14 @@ export function ProjectCard({ project }: { project: ProjectRow }) {
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>{project.project_type}</span>
           <span>&middot;</span>
-          <span>Updated {formatRelativeTime(project.updated_at)}</span>
+          <span>
+            Updated{" "}
+            {/* Worked out again in the browser a moment after the server, so a
+                small difference (a minute ticking over) is expected. */}
+            <time dateTime={project.updated_at} suppressHydrationWarning>
+              {formatRelativeTime(project.updated_at)}
+            </time>
+          </span>
         </div>
         <p className="mt-3 line-clamp-2 text-sm text-muted">{project.idea}</p>
         <div className="mt-4">
@@ -181,7 +188,7 @@ export function ProjectCard({ project }: { project: ProjectRow }) {
         </div>
       </Link>
 
-      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
 
       <Modal
         open={confirmDelete}
