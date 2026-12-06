@@ -78,8 +78,12 @@ screenshots, not real customers.
   their own ideas and the AI generates text and simple apps from them. People don't
   chat with each other in the app, and there's no public feed. An email account is
   required. The Terms of Service require users to be 16 or older.
-- **Permissions it asks for:** notifications (optional, to say when a blueprint
-  or app is ready). It doesn't use the camera, microphone, location or contacts.
+- **Permissions:** internet and network status (to sync projects), vibration
+  (the gentle taps when you press things) and notifications. The notifications
+  permission comes with the notifications library; this version never shows a
+  permission pop-up, because push notifications turn on once an Expo push
+  project is set up. It doesn't use the camera, microphone, location, contacts,
+  fingerprint or "draw over other apps".
 
 ## Before you submit
 
