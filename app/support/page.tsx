@@ -19,7 +19,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Are there limits?",
-    a: `Each plan has a daily allowance that refreshes automatically over 24 hours: Free includes ${PLANS.free.blueprintsPerDay} plans and ${PLANS.free.buildsPerDay} app builds, Pro ${PLANS.pro.blueprintsPerDay} and ${PLANS.pro.buildsPerDay}, and Pro+ ${PLANS.pro_plus.blueprintsPerDay} and ${PLANS.pro_plus.buildsPerDay}. See the Pricing page for details.`,
+    a: `Each plan has a daily allowance that refreshes automatically over 24 hours: Free includes ${PLANS.free.blueprintsPerDay} blueprints and ${PLANS.free.buildsPerDay} app builds, Pro ${PLANS.pro.blueprintsPerDay} blueprints and ${PLANS.pro.buildsPerDay} app builds, and Pro+ ${PLANS.pro_plus.blueprintsPerDay} blueprints and ${PLANS.pro_plus.buildsPerDay} app builds. See the Pricing page for details.`,
   },
   {
     q: "How do I change or cancel my plan?",
@@ -43,7 +43,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Can I get a copy of my data?",
-    a: "Yes. On the website, go to Settings → Your data → Download my data for a copy of your account, projects and usage history. Each project can also be exported on its own from its page.",
+    a: "Yes. On the website, go to Settings → Your data → Download my data; in the app, go to Settings → Download my data. You'll get a copy of your account, projects and usage history. Each project can also be exported on its own from its page.",
   },
   {
     q: "Can I use the apps BuildBrief builds?",
