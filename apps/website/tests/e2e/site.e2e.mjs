@@ -13,7 +13,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const AXE = readFileSync(join(here, "..", "..", "node_modules", "axe-core", "axe.min.js"), "utf8");
 const BASE = process.env.SITE_URL || "http://localhost:3300";
 const APP = "https://buildbrief-beta.vercel.app";
-const ROUTES = ["/", "/features", "/playground", "/showcase", "/download", "/pricing", "/docs", "/changelog", "/support"];
+const LANDING = ["/create-apps", "/create-websites", "/create-games", "/for-developers", "/for-creators", "/for-businesses"];
+const ROUTES = ["/", "/features", "/playground", "/showcase", "/download", "/pricing", "/docs", "/changelog", "/support", ...LANDING];
 const UA = {
   windows: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
   mac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
@@ -164,7 +165,7 @@ async function scrollThrough(page) {
     assert.ok(seen.size >= 12);
   });
 
-  await check("header: sticky, Resources menu works with keyboard, mobile menu traps focus", async () => {
+  await check("header: sticky, Product and Resources menus work with keyboard, mobile menu traps focus", async () => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
     watchConsole(page, problems);
@@ -192,6 +193,16 @@ async function scrollThrough(page) {
     await resources.click();
     await page.getByRole("link", { name: /Changelog/ }).first().click();
     await page.waitForURL(/\/changelog$/);
+
+    const product = page.getByRole("button", { name: "Product" });
+    await product.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent?.includes("Features")), true, "Product menu opens on Features");
+    await page.keyboard.press("Escape");
+    await product.click();
+    await page.getByRole("link", { name: /Create games/ }).first().click();
+    await page.waitForURL(/\/create-games$/);
     await ctx.close();
 
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -248,19 +259,27 @@ async function scrollThrough(page) {
     await ctx.close();
   });
 
-  await check("showcase: filters work and every example plays in a sandboxed preview", async () => {
+  await check("showcase: search and filters work, and every example plays in a sandboxed preview", async () => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
     const page = await ctx.newPage();
     watchConsole(page, problems);
     await page.goto(`${BASE}/showcase`, { waitUntil: "networkidle" });
     const cards = page.locator("main li h2");
-    assert.equal(await cards.count(), 8);
+    assert.equal(await cards.count(), 9);
+    await page.getByLabel("Search example projects").fill("cart shop");
+    await page.waitForTimeout(300);
+    assert.deepEqual((await cards.allTextContents()).map((t) => t.replace(/^\W+/u, "").trim()), ["Pebble & Pine"], "search finds the shop");
+    await page.getByLabel("Search example projects").fill("zzzz");
+    await page.getByText(/No example matches/).waitFor();
+    await page.getByRole("button", { name: "show everything" }).click();
+    await page.waitForTimeout(300);
+    assert.equal(await cards.count(), 9);
     await page.getByRole("button", { name: /^Games/ }).click();
     await page.waitForTimeout(300);
     assert.deepEqual((await cards.allTextContents()).map((t) => t.replace(/^\W+/u, "").trim()).sort(), ["Bubble Pop", "Comet Dash"]);
     await page.getByRole("button", { name: /^All/ }).click();
     await page.waitForTimeout(300);
-    for (const name of ["FitTrack", "Juniper Studio", "Flow Board", "Shopkeeper", "Pixel Paint", "Bubble Pop", "Beat Pad", "Comet Dash"]) {
+    for (const name of ["FitTrack", "Juniper Studio", "Flow Board", "Shopkeeper", "Pixel Paint", "Bubble Pop", "Beat Pad", "Comet Dash", "Pebble & Pine"]) {
       const opener = page.getByRole("button", { name: `Preview ${name}` });
       await opener.click();
       const dialog = page.getByRole("dialog", { name });

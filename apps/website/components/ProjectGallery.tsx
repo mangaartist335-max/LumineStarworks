@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Play, X } from "lucide-react";
+import { Play, Search, X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { AppPlayer } from "@/components/AppPlayer";
@@ -30,15 +30,38 @@ export function ProjectGallery({
 }) {
   const CardHeading = cardHeading;
   const [filter, setFilter] = useState<ExampleCategory | "All">("All");
+  const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Item | null>(null);
   const reduce = useReducedMotion();
-  const items = SHOWCASE.filter((item) => filter === "All" || item.category === filter).slice(0, limit);
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (item: Item) =>
+    words.every((word) => `${item.name} ${item.kind} ${item.category} ${item.prompt}`.toLowerCase().includes(word));
+  const items = SHOWCASE.filter((item) => (filter === "All" || item.category === filter) && matches(item)).slice(0, limit);
+  const categories = SHOWCASE_CATEGORIES.filter((category) => SHOWCASE.some((i) => i.category === category));
 
   return (
     <div>
       {showFilters ? (
+        <div className="mx-auto mb-4 max-w-md">
+          <label htmlFor="showcase-search" className="sr-only">
+            Search example projects
+          </label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-silver" aria-hidden="true" />
+            <input
+              id="showcase-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search projects, like “game” or “shop”"
+              className="w-full rounded-full border border-line-strong bg-white/[0.04] py-2.5 pr-4 pl-10 text-sm text-white placeholder:text-silver/80 focus:border-lavender/60"
+            />
+          </div>
+        </div>
+      ) : null}
+      {showFilters ? (
         <div className="mb-6 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter projects by category">
-          {(["All", ...SHOWCASE_CATEGORIES] as const).map((category) => {
+          {(["All", ...categories] as const).map((category) => {
             const count = category === "All" ? SHOWCASE.length : SHOWCASE.filter((i) => i.category === category).length;
             return (
               <button
@@ -103,6 +126,15 @@ export function ProjectGallery({
           ))}
         </AnimatePresence>
       </motion.ul>
+      {items.length === 0 ? (
+        <p role="status" className="py-10 text-center text-sm text-silver">
+          No example matches “{query}”. Try another word, or{" "}
+          <button type="button" className="text-white underline underline-offset-4" onClick={() => { setQuery(""); setFilter("All"); }}>
+            show everything
+          </button>
+          .
+        </p>
+      ) : null}
 
       <PreviewDialog item={open} onClose={() => setOpen(null)} />
     </div>

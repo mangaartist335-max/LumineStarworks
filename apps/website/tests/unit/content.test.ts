@@ -61,3 +61,37 @@ test("release notes are newest first with real dates", () => {
   assert.deepEqual([...dates].sort().reverse(), dates);
   for (const d of dates) assert.ok(!Number.isNaN(Date.parse(d)), d);
 });
+
+// ── Phase 3: landing pages and analytics ───────────────────────────────────
+import { LANDING_PAGES } from "../../config/landing.ts";
+import { SHOWCASE as ALL_EXAMPLES } from "../../config/examples.ts";
+import { campaignFrom, cleanValue, eventProperties } from "../../lib/analytics.ts";
+
+test("every landing page is complete and uses real examples", () => {
+  const slugs = new Set<string>();
+  for (const page of LANDING_PAGES) {
+    assert.ok(!slugs.has(page.slug), `${page.slug} is unique`);
+    slugs.add(page.slug);
+    assert.ok(page.metaDescription.length >= 50 && page.metaDescription.length <= 170, `${page.slug} description length`);
+    assert.ok(page.useCases.length >= 3 && page.benefits.length >= 3 && page.faq.length >= 3, `${page.slug} has real content`);
+    for (const id of [page.featuredExample, ...page.moreExamples]) assert.ok(ALL_EXAMPLES.some((e) => e.id === id), `${page.slug} example ${id} exists`);
+  }
+  const headlines = new Set(LANDING_PAGES.map((p) => p.headline));
+  assert.equal(headlines.size, LANDING_PAGES.length, "no two landing pages share a headline");
+});
+
+test("landing pages make no claims BuildBrief can't back up", () => {
+  const text = JSON.stringify(LANDING_PAGES).toLowerCase();
+  for (const banned of [/\btestimonial/, /\btrusted by\b/, /\brated\b/, /\bstars\b/, /\bcustomers love\b/, /\bmillions?\b/, /#1\b/, /\bguarantee/]) {
+    assert.ok(!banned.test(text), `no ${banned}`);
+  }
+});
+
+test("analytics only sends short, cleaned identifiers from an allow-list", () => {
+  assert.equal(cleanValue("Comet Dash!"), "comet-dash");
+  assert.equal(cleanValue("x".repeat(100))?.length, 64);
+  assert.equal(cleanValue(42), null);
+  assert.deepEqual(eventProperties("example_selected", { example: "fittrack", prompt: "my secret idea", email: "a@b.c" }), { example: "fittrack" });
+  assert.deepEqual(eventProperties("download_clicked", { platform: "windows", source: "hero", path: "/x" }), { platform: "windows", source: "hero" });
+  assert.deepEqual(campaignFrom("?utm_source=Google&utm_campaign=Spring Launch&email=a@b.c&gclid=123"), { utm_source: "google", utm_campaign: "spring-launch" });
+});

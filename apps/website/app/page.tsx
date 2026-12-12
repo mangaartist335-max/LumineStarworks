@@ -4,6 +4,7 @@ import { FAQSection } from "@/components/FAQSection";
 import { FeatureShowcase } from "@/components/FeatureShowcase";
 import { FinalCTA } from "@/components/FinalCTA";
 import { HeroSection } from "@/components/HeroSection";
+import { StructuredData } from "@/components/StructuredData";
 import { InteractivePlayground } from "@/components/InteractivePlayground";
 import { PlatformAvailability } from "@/components/PlatformAvailability";
 import { PricingTable } from "@/components/PricingTable";
@@ -17,6 +18,7 @@ import { APP_LINKS } from "@/config/site";
 export default function HomePage() {
   return (
     <>
+      <StructuredData />
       <HeroSection />
 
       <section id="playground" className="relative border-t border-line py-24 sm:py-32" aria-labelledby="playground-title">

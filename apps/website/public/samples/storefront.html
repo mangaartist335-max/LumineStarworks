@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pebble &amp; Pine</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f6f3ee;color:#2b2722;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;background:rgba(246,243,238,.92);backdrop-filter:blur(8px);border-bottom:1px solid #e4ddd2}
+  .brand{font-weight:700;letter-spacing:-.02em;font-size:18px}
+  .brand span{color:#5d7a5a}
+  .cart-btn{display:flex;align-items:center;gap:8px;border:0;border-radius:999px;background:#2b2722;color:#fff;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+  .count{min-width:22px;height:22px;border-radius:999px;background:#e9b44c;color:#2b2722;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+  .hero{padding:28px 20px 8px;max-width:1040px;margin:0 auto}
+  .hero h1{margin:0;font-size:30px;letter-spacing:-.03em;line-height:1.1}
+  .hero p{margin:8px 0 0;color:#6f675d}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;padding:16px 20px 4px;max-width:1040px;margin:0 auto}
+  .chip{border:1px solid #d8cfc2;background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer;color:#4a443c}
+  .chip[aria-pressed="true"]{background:#5d7a5a;border-color:#5d7a5a;color:#fff}
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));padding:16px 20px 32px;max-width:1040px;margin:0 auto}
+  .card{background:#fff;border:1px solid #e9e2d7;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+  .art{height:130px;display:flex;align-items:center;justify-content:center;font-size:52px}
+  .info{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+  .info h2{margin:0;font-size:15px}
+  .info p{margin:0;color:#7a7268;font-size:13px;flex:1}
+  .row{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+  .price{font-weight:700}
+  .add{border:0;border-radius:999px;background:#5d7a5a;color:#fff;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .add.added{background:#2b2722}
+  .drawer{position:fixed;inset:0 0 0 auto;width:min(360px,100%);background:#fff;box-shadow:-20px 0 50px rgba(0,0,0,.15);transform:translateX(105%);transition:transform .25s ease;z-index:3;display:flex;flex-direction:column}
+  .drawer.open{transform:none}
+  .drawer-head{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid #eee5d9}
+  .drawer-head h2{margin:0;font-size:18px}
+  .close{border:0;background:none;font-size:22px;cursor:pointer;color:#6f675d}
+  .lines{flex:1;overflow:auto;padding:8px 18px}
+  .line{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f1ebe2}
+  .line .emoji{font-size:26px}
+  .line .grow{flex:1}
+  .line small{color:#7a7268}
+  .qty{display:flex;align-items:center;gap:6px}
+  .qty button{width:26px;height:26px;border-radius:999px;border:1px solid #d8cfc2;background:#fff;cursor:pointer;font:inherit}
+  .empty{color:#7a7268;text-align:center;padding:30px 0}
+  .foot{padding:16px 18px;border-top:1px solid #eee5d9}
+  .total{display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px}
+  .ship{color:#5d7a5a;font-size:13px;margin:0 0 12px}
+  .checkout{width:100%;border:0;border-radius:14px;background:#2b2722;color:#fff;padding:12px;font:inherit;font-weight:700;cursor:pointer}
+  .checkout:disabled{opacity:.4;cursor:not-allowed}
+  .done{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(43,39,34,.45);z-index:4;padding:20px}
+  .done.show{display:flex}
+  .done div{background:#fff;border-radius:20px;padding:26px;max-width:340px;text-align:center}
+  .done h2{margin:6px 0}
+  .done button{margin-top:12px;border:0;border-radius:999px;background:#5d7a5a;color:#fff;padding:9px 18px;font:inherit;font-weight:600;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){.drawer{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Pebble <span>&amp;</span> Pine</div>
+  <button class="cart-btn" id="openCart" aria-label="Open cart">Cart <span class="count" id="count">0</span></button>
+</header>
+<section class="hero">
+  <h1>Small things for slow mornings</h1>
+  <p>Handmade ceramics, candles and plants. Free shipping over $50.</p>
+</section>
+<div class="filters" id="filters" role="group" aria-label="Filter products"></div>
+<main class="grid" id="grid" aria-live="polite"></main>
+
+<aside class="drawer" id="drawer" aria-label="Your cart">
+  <div class="drawer-head"><h2>Your cart</h2><button class="close" id="closeCart" aria-label="Close cart">×</button></div>
+  <div class="lines" id="lines"></div>
+  <div class="foot">
+    <div class="total"><span>Subtotal</span><span id="subtotal">$0.00</span></div>
+    <p class="ship" id="ship"></p>
+    <button class="checkout" id="checkout">Check out</button>
+  </div>
+</aside>
+<div class="done" id="done" role="dialog" aria-modal="true" aria-labelledby="doneTitle">
+  <div><div style="font-size:42px">🌿</div><h2 id="doneTitle">Order placed (demo)</h2><p>This sample store doesn't take payments. A real BuildBrief app would connect a checkout provider here.</p><button id="again">Keep shopping</button></div>
+</div>
+<script>
+  var products = [
+    { id: 1, title: "Speckled mug", cat: "Ceramics", price: 24, emoji: "☕", bg: "#efe4d4", note: "Stoneware, holds a big morning coffee." },
+    { id: 2, title: "Moss bowl", cat: "Ceramics", price: 32, emoji: "🥣", bg: "#e3ead9", note: "Glazed in soft green, food safe." },
+    { id: 3, title: "Cedar candle", cat: "Candles", price: 18, emoji: "🕯️", bg: "#f3e6d0", note: "Soy wax, 40-hour burn." },
+    { id: 4, title: "Fig & honey candle", cat: "Candles", price: 21, emoji: "🍯", bg: "#f6e2c6", note: "Warm and a little sweet." },
+    { id: 5, title: "Pocket pothos", cat: "Plants", price: 15, emoji: "🪴", bg: "#dfead8", note: "Happy on any windowsill." },
+    { id: 6, title: "Tiny cactus trio", cat: "Plants", price: 19, emoji: "🌵", bg: "#e6ecd6", note: "Three friends, almost no watering." },
+    { id: 7, title: "Linen napkins", cat: "Home", price: 26, emoji: "🧺", bg: "#ece6dc", note: "Set of four, softens with every wash." },
+    { id: 8, title: "Pebble coasters", cat: "Home", price: 14, emoji: "🪨", bg: "#e7e2da", note: "Set of four in river stone." }
+  ];
+  var cart = {};
+  var filter = "All";
+  var money = function (n) { return "$" + n.toFixed(2); };
+
+  function renderFilters() {
+    var cats = ["All"].concat(products.map(function (p) { return p.cat; }).filter(function (c, i, a) { return a.indexOf(c) === i; }));
+    document.getElementById("filters").innerHTML = cats.map(function (c) {
+      return '<button class="chip" aria-pressed="' + (c === filter) + '" data-cat="' + c + '">' + c + "</button>";
+    }).join("");
+  }
+  function renderGrid() {
+    document.getElementById("grid").innerHTML = products.filter(function (p) { return filter === "All" || p.cat === filter; }).map(function (p) {
+      var inCart = cart[p.id] ? " added" : "";
+      return '<article class="card"><div class="art" style="background:' + p.bg + '" aria-hidden="true">' + p.emoji + '</div><div class="info"><h2>' + p.title + "</h2><p>" + p.note + '</p><div class="row"><span class="price">' + money(p.price) + '</span><button class="add' + inCart + '" data-add="' + p.id + '">' + (cart[p.id] ? "In cart · " + cart[p.id] : "Add to cart") + "</button></div></div></article>";
+    }).join("");
+  }
+  function renderCart() {
+    var ids = Object.keys(cart);
+    var items = ids.reduce(function (n, id) { return n + cart[id]; }, 0);
+    var subtotal = ids.reduce(function (n, id) { return n + cart[id] * products[id - 1].price; }, 0);
+    document.getElementById("count").textContent = items;
+    document.getElementById("subtotal").textContent = money(subtotal);
+    document.getElementById("ship").textContent = subtotal === 0 ? "" : subtotal >= 50 ? "You've got free shipping 🎉" : "Add " + money(50 - subtotal) + " more for free shipping";
+    document.getElementById("checkout").disabled = items === 0;
+    document.getElementById("lines").innerHTML = ids.length === 0 ? '<p class="empty">Your cart is empty.</p>' : ids.map(function (id) {
+      var p = products[id - 1];
+      return '<div class="line"><span class="emoji" aria-hidden="true">' + p.emoji + '</span><div class="grow"><div>' + p.title + "</div><small>" + money(p.price) + '</small></div><div class="qty"><button data-dec="' + id + '" aria-label="One fewer ' + p.title + '">−</button><span>' + cart[id] + '</span><button data-inc="' + id + '" aria-label="One more ' + p.title + '">+</button></div></div>';
+    }).join("");
+  }
+  function update() { renderFilters(); renderGrid(); renderCart(); }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("button");
+    if (!t) return;
+    if (t.dataset.cat) { filter = t.dataset.cat; update(); }
+    if (t.dataset.add) { cart[t.dataset.add] = (cart[t.dataset.add] || 0) + 1; update(); }
+    if (t.dataset.inc) { cart[t.dataset.inc] += 1; update(); }
+    if (t.dataset.dec) { cart[t.dataset.dec] -= 1; if (cart[t.dataset.dec] <= 0) delete cart[t.dataset.dec]; update(); }
+  });
+  document.getElementById("openCart").onclick = function () { document.getElementById("drawer").classList.add("open"); };
+  document.getElementById("closeCart").onclick = function () { document.getElementById("drawer").classList.remove("open"); };
+  document.getElementById("checkout").onclick = function () { document.getElementById("drawer").classList.remove("open"); document.getElementById("done").classList.add("show"); };
+  document.getElementById("again").onclick = function () { cart = {}; document.getElementById("done").classList.remove("show"); update(); };
+  update();
+</script>
+</body>
+</html>

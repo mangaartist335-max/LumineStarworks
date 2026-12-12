@@ -8,6 +8,7 @@ import { buttonClasses } from "@/components/ui/Button";
 import type { PlatformEntry } from "@/config/platforms";
 import { detectPlatform } from "@/lib/platform";
 import { formatBytes, isPlatformId, releaseFileName, type InstallerRelease, type PlatformId } from "@/lib/release-info";
+import { track } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 
 const ICONS: Record<PlatformId, typeof Monitor> = { windows: Monitor, macos: Laptop, web: Globe, android: Smartphone, ios: Tablet };
@@ -194,6 +195,7 @@ function InstallerDownload({ release, supportEmail }: { release: InstallerReleas
       {/* The thank-you page starts the download and walks through installing. */}
       <Link
         href={`/download/thank-you?platform=${release.platform}`}
+        onClick={() => track("download_clicked", { platform: release.platform, source: "download-center" })}
         className={buttonClasses({ size: "lg" })}
         data-testid="installer-download"
       >
@@ -204,6 +206,12 @@ function InstallerDownload({ release, supportEmail }: { release: InstallerReleas
         Version {release.version} · {formatBytes(release.sizeBytes)} · {release.architecture}
         {release.channel === "beta" ? " · Beta" : ""}
       </p>
+      {release.notes ? (
+        <div className="mt-5 rounded-2xl border border-line bg-white/[0.02] p-4 text-sm">
+          <p className="font-medium">What&apos;s new in {release.version}</p>
+          <p className="mt-1 whitespace-pre-line text-silver">{release.notes}</p>
+        </div>
+      ) : null}
 
       <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 rounded-2xl border border-line bg-white/[0.02] p-4 text-sm">
         <dt className="text-silver">Version</dt>

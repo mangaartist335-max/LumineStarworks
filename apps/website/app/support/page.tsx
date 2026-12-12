@@ -19,7 +19,24 @@ export default async function SupportPage() {
   const platforms = await getPlatforms();
   return (
     <>
-      <PageHero eyebrow="Help center" title="How can we help?" description="Answers to common questions, installation help for every device, and a real person on email." />
+      <PageHero eyebrow="Help center" title="How can we help?" description="Answers to common questions, installation help for every device, and a real person on email.">
+        <form action="/docs" method="get" role="search" className="mx-auto mt-8 flex max-w-lg gap-2">
+          <label htmlFor="help-search" className="sr-only">
+            Search the guide
+          </label>
+          <input
+            id="help-search"
+            name="q"
+            type="search"
+            required
+            placeholder="Search the guide, e.g. export or password"
+            className="min-w-0 flex-1 rounded-full border border-line-strong bg-white/[0.04] px-4 py-2.5 text-sm text-white placeholder:text-silver/80"
+          />
+          <button type="submit" className="rounded-full bg-white px-5 text-sm font-medium text-midnight hover:bg-white/90">
+            Search
+          </button>
+        </form>
+      </PageHero>
 
       <section className="py-14 sm:py-16" aria-label="Ways to get help">
         <Container>

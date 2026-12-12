@@ -7,6 +7,7 @@ import { AppPlayer } from "@/components/AppPlayer";
 import { buttonClasses } from "@/components/ui/Button";
 import { APP_LINKS } from "@/config/site";
 import { EXAMPLES, type Example } from "@/config/examples";
+import { track } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 
 type Stage = 1 | 2 | 3;
@@ -45,6 +46,7 @@ export function InteractivePlayground({ headingLevel = "h3" }: { headingLevel?: 
 
   const go = (next: Stage) => {
     setStage(next);
+    if (next === 3) track("demo_completed", { example: example.id });
     setReached((r) => (next > r ? next : r));
     requestAnimationFrame(() => {
       const panel = rootRef.current;
@@ -59,6 +61,7 @@ export function InteractivePlayground({ headingLevel = "h3" }: { headingLevel?: 
   };
 
   const generate = () => {
+    track("playground_opened", { source: typeof window === "undefined" ? "" : window.location.pathname });
     setEdited(draft.trim() !== example.prompt.trim());
     setPlanning(true);
     go(2);
@@ -71,6 +74,7 @@ export function InteractivePlayground({ headingLevel = "h3" }: { headingLevel?: 
   }, [planning, reduce]);
 
   const choose = (next: Example) => {
+    track("example_selected", { example: next.id });
     setExampleId(next.id);
     setStage(1);
     setReached(1);

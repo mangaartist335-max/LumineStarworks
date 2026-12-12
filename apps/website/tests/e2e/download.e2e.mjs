@@ -55,14 +55,15 @@ async function axe(page, label) {
   assert.equal(download.suggestedFilename(), FILE);
   const saved = readFileSync(await download.path());
   assert.equal(createHash("sha256").update(saved).digest("hex"), sha, "the downloaded file matches the published checksum");
-  await page.getByRole("heading", { name: "Thank you for downloading BuildBrief." }).waitFor();
+  await page.getByRole("heading", { name: "Welcome to BuildBrief." }).waitFor();
+  await page.getByText("Your next creation starts here.", { exact: false }).first().waitFor();
   await page.getByText("Your download should start in a moment.").waitFor();
-  for (const step of ["Open the downloaded installer", "Follow the BuildBrief installation wizard", "Launch BuildBrief", "Sign in and begin creating"]) {
-    await page.getByText(step, { exact: true }).waitFor();
-  }
+  for (const step of ["Open", "Install", "Create"]) await page.getByText(step, { exact: true }).first().waitFor();
+  assert.equal(await page.locator('main img[src*="wizard"], main img[srcset*="wizard"]').count(), 3, "real wizard screenshots for each step");
+  for (const text of ["System requirements", "This release", "Windows 10 or 11 (64-bit)"]) await page.getByText(text).first().waitFor();
   assert.equal(await page.getByTestId("retry-download").getAttribute("href"), URL_);
-  assert.equal(await page.getByRole("link", { name: "Installation help" }).getAttribute("href"), "/support#installation");
-  assert.equal(await page.getByRole("link", { name: "Getting started guide" }).getAttribute("href"), "/docs");
+  assert.equal(await page.locator("main").getByRole("link", { name: "Installation help" }).getAttribute("href"), "/support#installation");
+  assert.equal(await page.locator("main").getByRole("link", { name: "Getting started guide" }).getAttribute("href"), "/docs");
   await page.getByRole("link", { name: "Use BuildBrief in your browser instead" }).waitFor();
   assert.equal(await page.getByTestId("thank-you-sha256").textContent(), sha);
   const text = await page.locator("main").innerText();

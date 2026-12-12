@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { PageHero } from "@/components/PageHero";
 import { Container } from "@/components/ui/Section";
 import { PLANS } from "@/config/pricing";
+import { DocsSearch } from "@/components/DocsSearch";
 import { APP_LINKS, SITE } from "@/config/site";
 
 export const metadata: Metadata = {
@@ -147,6 +148,38 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
     ),
   },
   {
+    id: "windows",
+    title: "BuildBrief for Windows",
+    body: (
+      <>
+        <p>
+          The BuildBrief desktop app for Windows is in testing. The <Link href="/download">Download page</Link> shows when it&apos;s available,
+          with its version, size and checksum. Until then, install BuildBrief from Microsoft Edge or Google Chrome (select Install app).
+        </p>
+        <h3>Requirements</h3>
+        <ul>
+          <li>Windows 10 or Windows 11, 64-bit, and an internet connection.</li>
+          <li>The Microsoft Edge WebView2 Runtime. It&apos;s built into Windows 11, and setup installs it from Microsoft if it&apos;s missing.</li>
+        </ul>
+        <h3>Installing</h3>
+        <p>
+          Open the downloaded <code>BuildBrief-Setup</code> file and follow the wizard: accept the terms, choose a folder and your shortcuts,
+          then select Install. It installs just for you, so it doesn&apos;t need administrator rights.
+        </p>
+        <h3>Updating</h3>
+        <p>
+          BuildBrief checks for updates when it starts (you can turn this off in Settings → Updates) and asks before installing. Updates are
+          checked against BuildBrief&apos;s signing key first.
+        </p>
+        <h3>Uninstalling</h3>
+        <p>
+          Open Windows Settings → Apps → Installed apps, find BuildBrief and select Uninstall. Your projects stay in your account, and
+          files you exported stay in your exports folder.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "plans",
     title: "Plans and daily allowances",
     body: (
@@ -204,10 +237,11 @@ export default function DocsPage() {
       <section className="py-14 sm:py-20" aria-label="Guide">
         <Container wide className="grid gap-10 lg:grid-cols-[220px_1fr] lg:gap-16">
           <nav aria-label="On this page" className="lg:sticky lg:top-24 lg:self-start">
-            <p className="text-xs font-medium tracking-wide text-silver uppercase">On this page</p>
+            <DocsSearch />
+            <p className="mt-6 text-xs font-medium tracking-wide text-silver uppercase">On this page</p>
             <ol className="mt-3 flex flex-wrap gap-2 lg:flex-col lg:gap-1">
               {SECTIONS.map((s) => (
-                <li key={s.id}>
+                <li key={s.id} data-doc-link={s.id}>
                   <a
                     href={`#${s.id}`}
                     className="block rounded-lg px-2.5 py-1.5 text-sm text-silver transition-colors hover:bg-white/[0.05] hover:text-white max-lg:border max-lg:border-line"
@@ -218,9 +252,9 @@ export default function DocsPage() {
               ))}
             </ol>
           </nav>
-          <div className="min-w-0 space-y-14">
+          <div className="min-w-0 space-y-14" id="doc-sections">
             {SECTIONS.map((s) => (
-              <article key={s.id} id={s.id} aria-labelledby={`${s.id}-title`}>
+              <article key={s.id} id={s.id} data-doc-section aria-labelledby={`${s.id}-title`} className="scroll-mt-24">
                 <h2 id={`${s.id}-title`} className="text-2xl font-semibold tracking-tight">
                   {s.title}
                 </h2>

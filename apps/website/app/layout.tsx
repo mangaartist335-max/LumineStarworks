@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
+import { AnalyticsProvider } from "@/components/AnalyticsProvider";
 import { Providers } from "@/components/Providers";
 import { SITE, SITE_URL } from "@/config/site";
 import "./globals.css";
@@ -65,6 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </main>
           <Footer />
+          <AnalyticsProvider />
         </Providers>
       </body>
     </html>

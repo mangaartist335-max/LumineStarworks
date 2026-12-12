@@ -25,6 +25,8 @@ export interface InstallerRelease {
   channel: "stable" | "beta";
   minimumOs: string;
   releaseNotesUrl: string;
+  /** Plain-text notes from the release record, when there are any. */
+  notes?: string;
 }
 
 /** The file name shown to people (the last part of the download URL). */

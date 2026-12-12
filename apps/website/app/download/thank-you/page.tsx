@@ -20,10 +20,10 @@ export default async function ThankYouPage() {
     <>
       <PageHero
         eyebrow="Download"
-        title={release ? "Thank you for downloading BuildBrief." : "The Windows app isn't available yet"}
+        title={release ? "Welcome to BuildBrief." : "The Windows app isn't available yet"}
         description={
           release
-            ? `BuildBrief ${release.version} for Windows. Here's how to install it.`
+            ? "Your next creation starts here. Thanks for downloading BuildBrief for Windows."
             : "There's no Windows installer to download right now. You can use the full BuildBrief app in your browser today."
         }
       />

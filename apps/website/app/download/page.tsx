@@ -1,5 +1,6 @@
 import { ChevronDown, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import { DownloadCenter } from "@/components/DownloadCenter";
 import { PageHero } from "@/components/PageHero";
 import { Container } from "@/components/ui/Section";
@@ -55,7 +56,15 @@ export default async function DownloadPage() {
                     </li>
                   ))}
                 </ol>
-                <p className="mt-3">This describes a planned release. Until it&apos;s published here, use BuildBrief in Edge or Chrome and select Install app.</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {[
+                    ["/install/wizard-1-welcome.webp", "The setup wizard's welcome screen"],
+                    ["/install/wizard-5-ready.webp", "The Ready to install summary screen"],
+                  ].map(([src, alt]) => (
+                    <Image key={src} src={src} alt={alt} width={497} height={333} className="w-full rounded-xl border border-line" sizes="(min-width: 640px) 360px, 100vw" />
+                  ))}
+                </div>
+                <p className="mt-3">Screens from the BuildBrief setup wizard, which is ready for testing. This describes an upcoming release. Until it&apos;s published here, use BuildBrief in Edge or Chrome and select Install app.</p>
               </div>
             </details>
           ) : null}

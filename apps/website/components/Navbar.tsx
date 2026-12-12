@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { BookOpen, ChevronDown, History, LifeBuoy, Menu, X } from "lucide-react";
+import { AppWindow, BookOpen, Briefcase, ChevronDown, Code2, Gamepad2, Globe, History, LifeBuoy, Menu, Palette, Sparkles, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -10,14 +10,30 @@ import { ButtonLink } from "@/components/ui/Button";
 import { APP_LINKS } from "@/config/site";
 import { cn } from "@/lib/cn";
 
+interface MenuItem {
+  href: string;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+}
+
+const PRODUCT: MenuItem[] = [
+  { href: "/features", label: "Features", description: "Everything BuildBrief does", icon: Sparkles },
+  { href: "/create-apps", label: "Create apps", description: "From idea to a working app", icon: AppWindow },
+  { href: "/create-websites", label: "Create websites", description: "Portfolios, shops and landing pages", icon: Globe },
+  { href: "/create-games", label: "Create games", description: "Playable browser games", icon: Gamepad2 },
+  { href: "/for-developers", label: "For developers", description: "Blueprints for AI coding tools", icon: Code2 },
+  { href: "/for-creators", label: "For creators", description: "Try ideas without code", icon: Palette },
+  { href: "/for-businesses", label: "For businesses", description: "Prototype tools for your team", icon: Briefcase },
+];
+
 const PRIMARY = [
-  { href: "/features", label: "Features" },
   { href: "/playground", label: "Playground" },
   { href: "/showcase", label: "Showcase" },
   { href: "/pricing", label: "Pricing" },
 ];
 
-const RESOURCES = [
+const RESOURCES: MenuItem[] = [
   { href: "/docs", label: "Documentation", description: "Guides for every step", icon: BookOpen },
   { href: "/changelog", label: "Changelog", description: "What's new in BuildBrief", icon: History },
   { href: "/support", label: "Support", description: "Help, installation and contact", icon: LifeBuoy },
@@ -51,13 +67,16 @@ export function Navbar() {
         </Link>
 
         <ul className="hidden items-center gap-1 lg:flex">
+          <li>
+            <DropdownMenu label="Product" items={PRODUCT} wide active={PRODUCT.some((r) => isActive(pathname, r.href))} />
+          </li>
           {PRIMARY.map((item) => (
             <li key={item.href}>
               <NavLink href={item.href} label={item.label} active={isActive(pathname, item.href)} />
             </li>
           ))}
           <li>
-            <ResourcesMenu active={RESOURCES.some((r) => isActive(pathname, r.href))} />
+            <DropdownMenu label="Resources" items={RESOURCES} active={RESOURCES.some((r) => isActive(pathname, r.href))} />
           </li>
           <li>
             <NavLink href="/download" label="Download" active={isActive(pathname, "/download")} />
@@ -102,7 +121,7 @@ function NavLink({ href, label, active }: { href: string; label: string; active:
   );
 }
 
-function ResourcesMenu({ active }: { active: boolean }) {
+function DropdownMenu({ label, items, active, wide = false }: { label: string; items: MenuItem[]; active: boolean; wide?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -179,7 +198,7 @@ function ResourcesMenu({ active }: { active: boolean }) {
             transition={{ type: "spring", stiffness: 380, damping: 32 }}
           />
         ) : null}
-        Resources
+        {label}
         <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
       <AnimatePresence>
@@ -190,10 +209,13 @@ function ResourcesMenu({ active }: { active: boolean }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.16 }}
-            className="glass glow-border absolute top-full left-1/2 mt-2 w-80 -translate-x-1/2 rounded-2xl p-2 shadow-2xl shadow-black/50"
+            className={cn(
+              "glass glow-border absolute top-full left-1/2 mt-2 -translate-x-1/2 rounded-2xl p-2 shadow-2xl shadow-black/50",
+              wide ? "w-[34rem]" : "w-80",
+            )}
           >
-            <ul>
-              {RESOURCES.map(({ href, label, description, icon: Icon }) => (
+            <ul className={cn(wide && "grid grid-cols-2")}>
+              {items.map(({ href, label: itemLabel, description, icon: Icon }) => (
                 <li key={href}>
                   <Link
                     href={href}
@@ -204,7 +226,7 @@ function ResourcesMenu({ active }: { active: boolean }) {
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <span>
-                      <span className="block text-sm font-medium text-white">{label}</span>
+                      <span className="block text-sm font-medium text-white">{itemLabel}</span>
                       <span className="block text-xs text-silver">{description}</span>
                     </span>
                   </Link>
@@ -267,7 +289,12 @@ function MobileMenu({ pathname }: { pathname: string }) {
     };
   }, [open, close]);
 
-  const items = [...PRIMARY, ...RESOURCES.map(({ href, label }) => ({ href, label })), { href: "/download", label: "Download" }];
+  const items = [
+    ...PRODUCT.map(({ href, label }) => ({ href, label })),
+    ...PRIMARY,
+    ...RESOURCES.map(({ href, label }) => ({ href, label })),
+    { href: "/download", label: "Download" },
+  ];
 
   return (
     <>

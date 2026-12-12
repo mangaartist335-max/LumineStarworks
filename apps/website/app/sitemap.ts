@@ -1,7 +1,9 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/config/site";
 
-const ROUTES = ["", "/features", "/playground", "/showcase", "/download", "/pricing", "/docs", "/changelog", "/support"];
+import { LANDING_PAGES } from "@/config/landing";
+
+const ROUTES = ["", "/features", "/playground", "/showcase", "/download", "/pricing", "/docs", "/changelog", "/support", ...LANDING_PAGES.map((p) => `/${p.slug}`)];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return ROUTES.map((route) => ({

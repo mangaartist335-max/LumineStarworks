@@ -40,6 +40,7 @@ export const APP_LINKS = {
   pricing: `${APP_URL}/pricing`,
   sampleBlueprint: `${APP_URL}/sample`,
   support: `${APP_URL}/support`,
+  about: `${APP_URL}/about`,
   privacy: `${APP_URL}/privacy`,
   terms: `${APP_URL}/terms`,
   refunds: `${APP_URL}/refunds`,

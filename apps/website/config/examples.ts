@@ -4,7 +4,7 @@
 // were written for this website: the playground never sends visitors' text
 // anywhere and always shows these examples.
 
-export type ExampleCategory = "Applications" | "Games" | "Websites" | "Productivity" | "Creative" | "Experiments";
+export type ExampleCategory = "Applications" | "Games" | "Websites" | "Dashboards" | "Ecommerce" | "Productivity" | "Creative" | "Experiments";
 
 export interface ExampleBlueprint {
   overview: string;
@@ -201,8 +201,8 @@ export const EXAMPLES: Example[] = [
   {
     id: "shopkeeper",
     name: "Shopkeeper",
-    kind: "Business tool",
-    category: "Productivity",
+    kind: "Business dashboard",
+    category: "Dashboards",
     emoji: "🧺",
     prompt:
       "A counter app for my small corner shop: a list of products with prices and stock, a Sell button that updates today's sales, low-stock warnings and a way to add products.",
@@ -276,6 +276,47 @@ export const EXAMPLES: Example[] = [
       ],
     },
   },
+  {
+    id: "storefront",
+    name: "Pebble & Pine",
+    kind: "Online shop",
+    category: "Ecommerce",
+    emoji: "🌿",
+    prompt:
+      "An online shop for my handmade ceramics, candles and plants: a product grid I can filter by category, a cart drawer with quantities, a free-shipping nudge and a simple checkout.",
+    sample: "/samples/storefront.html",
+    image: "/showcase/storefront.webp",
+    blueprint: {
+      overview:
+        "Pebble & Pine is a calm, warm storefront for a small maker. Shoppers browse by category, add items to a slide-out cart, adjust quantities and see how close they are to free shipping before checking out.",
+      goal: "Make buying a gift take under a minute, on a phone or a laptop.",
+      audience: "Gift buyers and regulars of a small handmade-goods business.",
+      features: [
+        { name: "Product grid", description: "Every product with a picture, short note and price.", priority: "High" },
+        { name: "Category filters", description: "One tap to show ceramics, candles, plants or home goods.", priority: "High" },
+        { name: "Cart drawer", description: "Add, remove and change quantities without leaving the page.", priority: "High" },
+        { name: "Free-shipping nudge", description: "Shows how much more is needed for free shipping.", priority: "Medium" },
+        { name: "Checkout", description: "A clear checkout step, ready to connect a payment provider.", priority: "Medium" },
+      ],
+      screens: [
+        { name: "Shop", purpose: "Browse and add to cart", components: ["Header with cart", "Category chips", "Product cards"] },
+        { name: "Cart", purpose: "Review the order", components: ["Line items", "Quantity steppers", "Subtotal", "Shipping message"] },
+        { name: "Order placed", purpose: "Confirm the order", components: ["Confirmation message", "Keep shopping"] },
+      ],
+      techStack: [
+        { label: "Frontend", value: "Next.js + Tailwind CSS" },
+        { label: "Backend", value: "Next.js route handlers" },
+        { label: "Payments", value: "Stripe Checkout" },
+        { label: "Hosting", value: "Vercel" },
+      ],
+      buildPlan: [
+        { label: "Day 1 · Morning", tasks: ["Product data and grid layout", "Category filters"] },
+        { label: "Day 1 · Afternoon", tasks: ["Cart drawer with quantities", "Subtotal and shipping nudge"] },
+        { label: "Day 2 · Morning", tasks: ["Checkout flow and confirmation", "Connect a payment provider in test mode"] },
+        { label: "Day 2 · Final polish", tasks: ["Mobile layout, focus states and empty cart", "Product images and copy"] },
+      ],
+    },
+  },
 ];
 
 /** Extra showcase-only examples (not in the playground). */
@@ -305,4 +346,4 @@ export const EXTRA_SHOWCASE: Pick<Example, "id" | "name" | "kind" | "category" |
 ];
 
 export const SHOWCASE = [...EXAMPLES, ...EXTRA_SHOWCASE];
-export const SHOWCASE_CATEGORIES: ExampleCategory[] = ["Applications", "Games", "Websites", "Productivity", "Creative", "Experiments"];
+export const SHOWCASE_CATEGORIES: ExampleCategory[] = ["Applications", "Games", "Websites", "Dashboards", "Ecommerce", "Productivity", "Creative", "Experiments"];

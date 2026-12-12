@@ -1,16 +1,32 @@
 "use client";
 
 import { ArrowRight, BookOpen, Check, Copy, Download, LifeBuoy, RotateCw } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { buttonClasses } from "@/components/ui/Button";
+import { track } from "@/lib/analytics";
 import { formatBytes, releaseFileName, type InstallerRelease } from "@/lib/release-info";
 
 const STEPS = [
-  { title: "Open the downloaded installer", body: (file: string) => `Find ${file} in your Downloads folder (or your browser's downloads list) and open it.` },
-  { title: "Follow the BuildBrief installation wizard", body: () => "Accept the terms, choose your shortcuts and select Install. It takes less than a minute and doesn't need administrator rights." },
-  { title: "Launch BuildBrief", body: () => "Leave “Launch BuildBrief” ticked at the end, or open it from the Start menu or your desktop." },
-  { title: "Sign in and begin creating", body: () => "Use your BuildBrief account, or create a free one. Your projects are the same as on the web." },
+  {
+    title: "Open",
+    body: (file: string) => `Open ${file} from your Downloads folder, or from your browser's downloads list.`,
+    image: "/install/wizard-1-welcome.webp",
+    alt: "The BuildBrief setup wizard's welcome screen",
+  },
+  {
+    title: "Install",
+    body: () => "Follow the BuildBrief installation wizard: accept the terms, choose your shortcuts and select Install. No administrator rights needed.",
+    image: "/install/wizard-5-ready.webp",
+    alt: "The Ready to install screen, summarising the install folder and shortcuts",
+  },
+  {
+    title: "Create",
+    body: () => "Launch BuildBrief, sign in or create a free account, and describe your first idea.",
+    image: "/install/wizard-7-finish.webp",
+    alt: "The final screen: BuildBrief is ready, with Launch BuildBrief ticked",
+  },
 ];
 
 /**
@@ -32,7 +48,11 @@ export function DownloadThankYou({ release, appUrl }: { release: InstallerReleas
     } catch {
       // Storage can be blocked; starting the download is what matters.
     }
-    if (!already) window.location.assign(release.url);
+    if (!already) {
+      // The browser starting the transfer, not a finished download or install.
+      track("installer_download_initiated", { platform: release.platform, version: release.version });
+      window.location.assign(release.url);
+    }
     // Setting state after starting the download only changes the wording.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setStarted(true);
@@ -79,20 +99,55 @@ export function DownloadThankYou({ release, appUrl }: { release: InstallerReleas
         </p>
       </div>
 
-      <h2 className="mt-10 text-xl font-semibold tracking-tight">Install BuildBrief</h2>
-      <ol className="mt-5 grid gap-3">
+      <h2 className="mt-12 text-xl font-semibold tracking-tight">Install BuildBrief in three steps</h2>
+      <ol className="mt-5 grid gap-4 md:grid-cols-3">
         {STEPS.map((step, i) => (
-          <li key={step.title} className="flex gap-4 rounded-2xl border border-line bg-white/[0.02] p-4">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-electric to-violet text-xs font-semibold">
-              {i + 1}
-            </span>
-            <span>
-              <span className="block font-medium">{step.title}</span>
-              <span className="mt-0.5 block text-sm text-silver">{step.body(file)}</span>
-            </span>
+          <li key={step.title} className="overflow-hidden rounded-2xl border border-line bg-white/[0.02]">
+            <Image src={step.image} alt={step.alt} width={497} height={333} className="w-full border-b border-line" sizes="(min-width: 768px) 300px, 100vw" />
+            <div className="flex gap-3 p-4">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-electric to-violet text-xs font-semibold">
+                {i + 1}
+              </span>
+              <span>
+                <span className="block font-medium">{step.title}</span>
+                <span className="mt-0.5 block text-sm text-silver">{step.body(file)}</span>
+              </span>
+            </div>
           </li>
         ))}
       </ol>
+      <p className="mt-3 text-xs text-silver">Screens from the BuildBrief setup wizard. On your PC, buttons follow your Windows style.</p>
+
+      <div className="mt-10 grid gap-4 md:grid-cols-2">
+        <section aria-labelledby="ty-release" className="rounded-2xl border border-line bg-surface p-5 text-sm">
+          <h2 id="ty-release" className="font-semibold">This release</h2>
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5">
+            <dt className="text-silver">Version</dt>
+            <dd>
+              {release.version}
+              {release.channel === "beta" ? " (beta)" : ""}
+            </dd>
+            <dt className="text-silver">File</dt>
+            <dd className="break-all">{file}</dd>
+            <dt className="text-silver">Size</dt>
+            <dd>{formatBytes(release.sizeBytes)}</dd>
+            <dt className="text-silver">Signed</dt>
+            <dd>{release.signed ? "Yes, by Lumine StarWorks" : "No"}</dd>
+          </dl>
+          <Link href={release.releaseNotesUrl} className="mt-3 inline-block text-white underline underline-offset-4">
+            Release notes
+          </Link>
+        </section>
+        <section aria-labelledby="ty-requirements" className="rounded-2xl border border-line bg-surface p-5 text-sm">
+          <h2 id="ty-requirements" className="font-semibold">System requirements</h2>
+          <ul className="mt-3 space-y-1.5 text-silver">
+            <li>{release.minimumOs}, {release.architecture === "arm64" ? "ARM64" : "64-bit (x64)"}</li>
+            <li>An internet connection to sign in, plan and build</li>
+            <li>Microsoft Edge WebView2 Runtime (built into Windows 11; setup installs it if it&apos;s missing)</li>
+            <li>About 10 MB of free space</li>
+          </ul>
+        </section>
+      </div>
 
       <p className="mt-5 text-sm text-silver">
         {release.signed

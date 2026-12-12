@@ -164,6 +164,7 @@ export function windowsReleaseFromManifest(manifest: ReleaseManifest): Installer
     channel: manifest.channel,
     minimumOs: manifest.minimumOs,
     releaseNotesUrl: manifest.releaseNotesUrl,
+    notes: manifest.notes,
   };
 }
 

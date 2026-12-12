@@ -18,16 +18,26 @@ const COLUMNS = [
     title: "Resources",
     links: [
       { href: "/docs", label: "Documentation" },
+      { href: "/docs#getting-started", label: "Getting started" },
       { href: "/changelog", label: "Changelog" },
-      { href: "/support", label: "Support" },
       { href: APP_LINKS.sampleBlueprint, label: "Sample blueprint" },
     ],
   },
   {
-    title: "Legal",
+    title: "Support",
     links: [
+      { href: "/support", label: "Help center" },
+      { href: "/support#installation", label: "Installation help" },
+      { href: `mailto:${SITE.supportEmail}`, label: "Contact" },
+    ],
+  },
+  {
+    title: "Company & legal",
+    links: [
+      { href: APP_LINKS.about, label: SITE.company },
       { href: APP_LINKS.privacy, label: "Privacy Policy" },
       { href: APP_LINKS.terms, label: "Terms of Service" },
+      { href: APP_LINKS.terms, label: "Software license" },
       { href: APP_LINKS.refunds, label: "Refund Policy" },
       { href: APP_LINKS.cookies, label: "Cookies" },
     ],
@@ -37,7 +47,7 @@ const COLUMNS = [
 export function Footer() {
   return (
     <footer className="relative border-t border-line bg-midnight">
-      <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div>
           <Link href="/" className="inline-flex items-center gap-2.5 rounded-lg" aria-label="BuildBrief home">
             <LogoMark />

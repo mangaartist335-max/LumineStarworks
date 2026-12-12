@@ -11,7 +11,8 @@ It's a separate Next.js project that you can deploy on its own. It doesn't share
 | `/features` | What BuildBrief does, with real screenshots |
 | `/showcase` | Gallery of illustrative example projects you can play in a sandbox |
 | `/download` | Download center: detects your platform, shows release details, has browser install steps |
-| `/download/thank-you` | Starts the download and walks through installing (not indexed) |
+| `/download/thank-you` | "Welcome to BuildBrief": starts the download and walks through installing (not indexed) |
+| `/create-apps`, `/create-websites`, `/create-games`, `/for-developers`, `/for-creators`, `/for-businesses` | Audience landing pages from `config/landing.ts` |
 | `/releases/windows/stable/latest.json` | The desktop app's update feed (404 until a release is approved) |
 | `/pricing` | Free, Pro and Pro+, with the same numbers as the app; checkout happens in the app |
 | `/docs` | Getting-started guide |
@@ -50,6 +51,7 @@ Copy `.env.example` to `.env.local` for local work. None of these values are sec
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | The site's own address, used for canonical links, the sitemap and sharing images | Vercel's production domain, or `http://localhost:3100` |
 | `NEXT_PUBLIC_APP_URL` | The BuildBrief web app | `https://buildbrief-beta.vercel.app` |
+| `NEXT_PUBLIC_ANALYTICS` | `vercel` turns on privacy-conscious Web Analytics (see `docs/ANALYTICS_CONFIGURATION.md`) | off |
 | `WINDOWS_RELEASE_MANIFEST` | The desktop release record (see below) | not set, so the page says "coming soon" |
 | `WINDOWS_INSTALLER_*` | Alternative: individual installer details, download page only | not set |
 
@@ -115,3 +117,5 @@ Pushes to `main` then deploy both projects. To have only the website project reb
 - **Server-only release validation:** release metadata is checked with zod on the server. The browser only gets plain, already-checked values (`lib/release-info.ts`).
 
 For the full architecture, what's done, what's left, and the desktop-packaging plan, see [`HANDOFF.md`](HANDOFF.md).
+
+Phase 3 documents (deployment, downloads, releases, analytics, test reports and the Phase 4 handoff) are in [`docs/`](docs/).
