@@ -23,6 +23,7 @@ This repository also contains separate apps that share nothing with BuildBrief:
 
 - [`connected/`](connected/README.md): **Connected Desktop**, a 2012-2013 style computer that runs in the browser, with its own web archive, programs and games.
 - [`apps/mobile/`](apps/mobile/README.md): **BuildBrief for iOS and Android**, the native mobile app. It shares this app's accounts, projects and AI.
+- [`apps/website/`](apps/website/README.md): **the official BuildBrief website and download center**, deployed as its own Vercel project. It links into this app and doesn't change it.
 - [`plantpal/`](plantpal/README.md): **PlantPal**, an Expo mobile app that reminds you when to water your houseplants.
 - [`yal/`](yal/README.md): **YourAnimeList**, the anime database and forums shown inside the desktop's browser.
 

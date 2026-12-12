@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FitTrack</title>
+<style>
+  *{box-sizing:border-box}
+  :root{--bg:#0f1220;--card:#181c2e;--line:#272c45;--txt:#eef0fb;--mut:#9aa0bf;--acc:#5b7cfa;--acc2:#8d5cf3;--ok:#35c995}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:980px;margin:0 auto;padding:18px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+  h1{font-size:22px;margin:0;letter-spacing:-.02em}
+  .sub{color:var(--mut);font-size:13px}
+  .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+  .card h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 12px;text-transform:uppercase;letter-spacing:.08em}
+  .ring{display:flex;align-items:center;gap:16px}
+  .ring svg{flex:none}
+  .big{font-size:28px;font-weight:700;letter-spacing:-.02em}
+  button{font:inherit;border:0;border-radius:12px;padding:9px 13px;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));font-weight:600}
+  button.ghost{background:#232845;color:var(--txt)}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #a99af8;outline-offset:2px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  select,input{font:inherit;background:#11142a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  input[type=number]{width:84px}
+  ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;max-height:150px;overflow:auto}
+  li{display:flex;justify-content:space-between;background:#11142a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:6px}
+  .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+  .bar i{display:block;width:100%;max-width:34px;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,var(--acc2),var(--acc));transition:height .5s cubic-bezier(.2,.7,.3,1)}
+  .bar.today i{background:linear-gradient(180deg,#7ff0c4,var(--ok))}
+  .bar span{font-size:11px;color:var(--mut)}
+  .goal{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .goal:last-child{border-bottom:0}
+  .goal input{width:18px;height:18px;accent-color:var(--ok)}
+  .timer{font-variant-numeric:tabular-nums;font-size:34px;font-weight:700;letter-spacing:-.02em;margin:4px 0 10px}
+  .pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;background:rgba(53,201,149,.14);color:var(--ok)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>FitTrack</h1><div class="sub">Today · keep the streak going</div></div>
+    <span class="pill" id="streak">🔥 4-day streak</span>
+  </header>
+  <div class="grid">
+    <section class="card" aria-labelledby="steps-h">
+      <h2 id="steps-h">Daily steps</h2>
+      <div class="ring">
+        <svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="Step goal progress">
+          <circle cx="60" cy="60" r="50" stroke="#232845" stroke-width="12" fill="none"/>
+          <circle id="arc" cx="60" cy="60" r="50" stroke="url(#g)" stroke-width="12" fill="none" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="314.16" stroke-dashoffset="314.16" style="transition:stroke-dashoffset .6s cubic-bezier(.2,.7,.3,1)"/>
+          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b7cfa"/><stop offset="1" stop-color="#8d5cf3"/></linearGradient></defs>
+          <text id="pct" x="60" y="66" text-anchor="middle" fill="#eef0fb" font-size="20" font-weight="700">0%</text>
+        </svg>
+        <div>
+          <div class="big" id="steps">6,400</div>
+          <div class="sub">of <span id="goalTxt">10,000</span> steps</div>
+          <div class="row" style="margin-top:10px">
+            <button id="addSteps">+1,000 steps</button>
+            <button class="ghost" id="resetSteps">Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="log-h">
+      <h2 id="log-h">Log a workout</h2>
+      <form id="logForm" class="row">
+        <label class="sub" for="type" style="position:absolute;left:-9999px">Workout type</label>
+        <select id="type"><option>Run</option><option>Cycle</option><option>Yoga</option><option>Strength</option><option>Swim</option></select>
+        <label class="sub" for="mins" style="position:absolute;left:-9999px">Minutes</label>
+        <input id="mins" type="number" min="5" max="240" step="5" value="30"> <span class="sub">min</span>
+        <button type="submit">Add</button>
+      </form>
+      <ul id="log" aria-live="polite"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="week-h">
+      <h2 id="week-h">This week · active minutes</h2>
+      <div class="bars" id="bars"></div>
+    </section>
+
+    <section class="card" aria-labelledby="timer-h">
+      <h2 id="timer-h">Workout timer</h2>
+      <div class="timer" id="clock" aria-live="off">00:00</div>
+      <div class="row">
+        <button id="startStop">Start</button>
+        <button class="ghost" id="resetTimer">Reset</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="goals-h">
+      <h2 id="goals-h">Daily goals</h2>
+      <label class="goal"><input type="checkbox" checked> Drink 8 glasses of water</label>
+      <label class="goal"><input type="checkbox"> Stretch for 10 minutes</label>
+      <label class="goal"><input type="checkbox"> In bed by 11 pm</label>
+      <div class="sub" id="goalsDone" style="margin-top:8px"></div>
+    </section>
+  </div>
+</div>
+<script>
+  var goal = 10000, steps = 6400;
+  var days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  var minutes = [35, 20, 45, 0, 30, 60, 0];
+  var today = 4;
+  var log = [{t:"Run",m:30},{t:"Yoga",m:20}];
+  function fmt(n){return n.toLocaleString("en-US")}
+  function renderSteps(){
+    var p = Math.min(steps/goal,1);
+    document.getElementById("arc").style.strokeDashoffset = String(314.16*(1-p));
+    document.getElementById("pct").textContent = Math.round(p*100)+"%";
+    document.getElementById("steps").textContent = fmt(steps);
+  }
+  function renderBars(){
+    var max = Math.max.apply(null, minutes.concat([60]));
+    var el = document.getElementById("bars"); el.innerHTML = "";
+    days.forEach(function(d,i){
+      var b = document.createElement("div"); b.className = "bar"+(i===today?" today":"");
+      var bar = document.createElement("i"); bar.style.height = Math.max(4, minutes[i]/max*120)+"px";
+      bar.title = minutes[i]+" minutes";
+      var s = document.createElement("span"); s.textContent = d;
+      b.appendChild(bar); b.appendChild(s); el.appendChild(b);
+    });
+  }
+  function renderLog(){
+    var ul = document.getElementById("log"); ul.innerHTML = "";
+    log.slice().reverse().forEach(function(w){
+      var li = document.createElement("li");
+      li.innerHTML = "<span></span><span class='sub'></span>";
+      li.firstChild.textContent = w.t; li.lastChild.textContent = w.m+" min";
+      ul.appendChild(li);
+    });
+  }
+  function renderGoals(){
+    var boxes = document.querySelectorAll(".goal input"), done = 0;
+    boxes.forEach(function(b){ if(b.checked) done++; });
+    document.getElementById("goalsDone").textContent = done+" of "+boxes.length+" done"+(done===boxes.length?" — nice work! 🎉":"");
+  }
+  document.getElementById("addSteps").onclick = function(){ steps += 1000; renderSteps(); };
+  document.getElementById("resetSteps").onclick = function(){ steps = 0; renderSteps(); };
+  document.getElementById("logForm").onsubmit = function(e){
+    e.preventDefault();
+    var m = Math.max(5, Math.min(240, parseInt(document.getElementById("mins").value,10)||0));
+    log.push({t:document.getElementById("type").value, m:m});
+    minutes[today] += m; renderLog(); renderBars();
+  };
+  document.querySelectorAll(".goal input").forEach(function(b){ b.onchange = renderGoals; });
+  var running = false, secs = 0, tick = null;
+  function renderClock(){ var m = Math.floor(secs/60), s = secs%60; document.getElementById("clock").textContent = (m<10?"0":"")+m+":"+(s<10?"0":"")+s; }
+  document.getElementById("startStop").onclick = function(){
+    running = !running; this.textContent = running ? "Pause" : "Start";
+    if (running) tick = setInterval(function(){ secs++; renderClock(); }, 1000); else clearInterval(tick);
+  };
+  document.getElementById("resetTimer").onclick = function(){ secs = 0; renderClock(); };
+  renderSteps(); renderBars(); renderLog(); renderGoals();
+</script>
+</body>
+</html>

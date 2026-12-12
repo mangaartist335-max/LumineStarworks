@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Bubble Pop</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  body{background:linear-gradient(180deg,#a5d8ff 0%,#c3b6ff 100%)}
+  canvas{display:block;width:100%;height:100%;cursor:pointer}
+  .hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;color:#1e2a5a;font-weight:800;font-size:16px;pointer-events:none}
+  .pill{background:rgba(255,255,255,.7);padding:6px 14px;border-radius:999px}
+  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#1e2a5a;background:rgba(255,255,255,.35);backdrop-filter:blur(3px)}
+  .overlay h1{margin:0;font-size:clamp(30px,7vw,52px);letter-spacing:-.03em}
+  .overlay p{margin:0;max-width:300px}
+  button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:12px 24px;background:#1e2a5a;color:#fff;cursor:pointer}
+  button:focus-visible{outline:3px solid #7444e3;outline-offset:3px}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Bubble Pop game"></canvas>
+<div class="hud"><span class="pill">Score <span id="s">0</span></span><span class="pill">⏱ <span id="t">45</span>s</span><span class="pill">⭐ <span id="b">0</span></span></div>
+<div class="overlay" id="o"><h1 id="h">Bubble Pop</h1><p id="m">Pop as many bubbles as you can in 45 seconds. Golden bubbles are worth 5×!</p><button id="go">Start</button></div>
+<script>
+  var c = document.getElementById("c"), x = c.getContext("2d"), W, H, dpr = Math.min(devicePixelRatio || 1, 2);
+  function size(){ W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+  size(); addEventListener("resize", size);
+  var cols = ["#ff8fab","#ffd166","#7bdff2","#b2f7ef","#cdb4db","#90be6d"], bubbles = [], pops = [], score = 0, best = 0, left = 45, playing = false, last = 0, rate = 1;
+  function add(y){ var r = 18 + Math.random()*26; bubbles.push({x:r+Math.random()*(W-2*r), y:y === undefined ? H + r : y, r:r, v:(30+Math.random()*50)*rate, w:Math.random()*6, gold:Math.random() < .07, c:cols[Math.floor(Math.random()*cols.length)]}); }
+  function reset(){ bubbles = []; pops = []; score = 0; left = 45; rate = 1; for (var i = 0; i < 16; i++) add(Math.random()*H); upd(); }
+  function upd(){ document.getElementById("s").textContent = score; document.getElementById("t").textContent = Math.ceil(left); document.getElementById("b").textContent = best; }
+  function start(){ reset(); playing = true; document.getElementById("o").style.display = "none"; last = performance.now(); }
+  function end(){ playing = false; if (score > best) best = score; upd(); document.getElementById("h").textContent = score + " points!"; document.getElementById("m").textContent = score >= best ? "That's your best this session. 🎉" : "Your best is " + best + ". Go again?"; document.getElementById("go").textContent = "Play again"; document.getElementById("o").style.display = "flex"; document.getElementById("go").focus(); }
+  c.addEventListener("pointerdown", function(e){
+    if (!playing) return;
+    for (var i = bubbles.length - 1; i >= 0; i--) { var q = bubbles[i]; if (Math.hypot(e.clientX - q.x, e.clientY - q.y) < q.r + 6) {
+      score += q.gold ? 50 : 10; pops.push({x:q.x, y:q.y, r:q.r, l:1, c:q.gold ? "#ffc300" : q.c, txt:q.gold ? "+50" : "+10"}); bubbles.splice(i, 1); add(); upd(); break; } }
+  });
+  function frame(now){
+    var dt = Math.min((now - last)/1000, .05); last = now;
+    if (playing && !document.hidden) { left -= dt; rate += dt*.012; if (left <= 0) { left = 0; end(); } }
+    x.clearRect(0, 0, W, H);
+    for (var i = 0; i < bubbles.length; i++) { var q = bubbles[i]; q.y -= q.v*dt; q.w += dt*2; var bx = q.x + Math.sin(q.w)*4;
+      if (q.y < -q.r) { bubbles.splice(i, 1); add(); i--; continue; }
+      var g = x.createRadialGradient(bx - q.r/3, q.y - q.r/3, q.r/5, bx, q.y, q.r); g.addColorStop(0, "#ffffff"); g.addColorStop(.35, q.gold ? "#ffd84d" : q.c); g.addColorStop(1, q.gold ? "#e6a400" : q.c);
+      x.fillStyle = g; x.globalAlpha = .92; x.beginPath(); x.arc(bx, q.y, q.r, 0, 7); x.fill(); x.globalAlpha = 1;
+      if (q.gold) { x.strokeStyle = "rgba(255,255,255,.8)"; x.lineWidth = 2; x.stroke(); } }
+    pops.forEach(function(p){ p.l -= dt*2.2; x.globalAlpha = Math.max(p.l, 0); x.strokeStyle = p.c; x.lineWidth = 3; x.beginPath(); x.arc(p.x, p.y, p.r*(1.6 - p.l*.6), 0, 7); x.stroke();
+      x.fillStyle = "#1e2a5a"; x.font = "bold 18px system-ui"; x.textAlign = "center"; x.fillText(p.txt, p.x, p.y - (1 - p.l)*30); x.globalAlpha = 1; });
+    pops = pops.filter(function(p){ return p.l > 0; });
+    requestAnimationFrame(frame);
+  }
+  document.getElementById("go").onclick = start;
+  reset(); requestAnimationFrame(function(t){ last = t; frame(t); });
+</script>
+</body>
+</html>
