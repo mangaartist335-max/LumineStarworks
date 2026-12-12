@@ -88,7 +88,7 @@ export function PricingTable({ headingLevel = "h3" }: { headingLevel?: "h2" | "h
       <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-line bg-white/[0.02] px-5 py-4 text-center sm:flex-row sm:justify-center sm:text-left">
         <InfinityIcon className="h-5 w-5 shrink-0 text-lavender" aria-hidden="true" />
         <p className="text-sm text-silver">
-          <span className="text-white">Unlimited on every plan:</span> {UNLIMITED_ON_EVERY_PLAN.join(", ").toLowerCase()}.
+          <span className="text-white">Unlimited on every plan:</span> {UNLIMITED_ON_EVERY_PLAN.map((item) => item.charAt(0).toLowerCase() + item.slice(1)).join(", ")}.
         </p>
       </div>
       <p className="mt-4 text-center text-xs text-silver">
