@@ -6,6 +6,9 @@ import { defineConfig } from "vite";
 export default defineConfig({
   clearScreen: false,
   server: { port: 1420, strictPort: true },
+  // The pages use plain CSS. An inline (empty) PostCSS config stops Vite from
+  // picking up the repository root's Tailwind config.
+  css: { postcss: {} },
   build: {
     target: "chrome110",
     outDir: "dist",
