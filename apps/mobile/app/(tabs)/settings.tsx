@@ -16,7 +16,7 @@ import { TextField } from "@/components/TextField";
 import { useAuth } from "@/lib/auth";
 import { API_BASE_URL } from "@/lib/config";
 import { feedback, haptic, playSound } from "@/lib/feedback";
-import { registerForPushNotifications, unregisterPushNotifications } from "@/lib/notifications";
+import { pushNotificationsAvailable, registerForPushNotifications, unregisterPushNotifications } from "@/lib/notifications";
 import { ProgressBar } from "@/components/ProgressBar";
 import { deleteMyAccount, downloadMyData, getPlanUsage, getProfile, updateDisplayName, type PlanUsage } from "@/lib/projects";
 import { shareFile } from "@/lib/exporter";
@@ -230,9 +230,11 @@ export default function SettingsScreen() {
         <Row icon="phone-portrait-outline" label="Haptic feedback" detail="Gentle taps when you press things">
           <Toggle label="Haptic feedback" value={settings.hapticsEnabled} onChange={(v) => set("hapticsEnabled", v)} />
         </Row>
-        <Row icon="notifications-outline" label="Notifications" detail="When a blueprint or app finishes">
-          <Toggle label="Notifications" value={settings.notificationsEnabled} onChange={toggleNotifications} />
-        </Row>
+        {pushNotificationsAvailable() ? (
+          <Row icon="notifications-outline" label="Notifications" detail="When a blueprint or app finishes">
+            <Toggle label="Notifications" value={settings.notificationsEnabled} onChange={toggleNotifications} />
+          </Row>
+        ) : null}
       </Card>
 
       <AppText variant="label">Security</AppText>

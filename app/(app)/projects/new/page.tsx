@@ -28,7 +28,7 @@ export default async function NewProjectPage() {
         Describe it in your own words. The more detail you give, the better your app turns out.
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        On {plan.name} you can make up to {plan.blueprintsPerDay} plans and {plan.buildsPerDay} app builds every 24 hours.
+        On {plan.name} you can make up to {plan.blueprintsPerDay} blueprints and {plan.buildsPerDay} app builds every 24 hours.
         {plan.id !== "pro_plus" && (
           <>
             {" "}

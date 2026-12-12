@@ -35,7 +35,7 @@ export function DeleteAccount() {
       </Button>
       <Modal open={open} onClose={() => !busy && setOpen(false)} title="Delete your account?">
         <p className="text-sm text-muted">
-          This permanently deletes your account and all of your projects, plans and built apps,
+          This permanently deletes your account and all of your projects, blueprints and built apps,
           on the website and in the mobile app. It can&apos;t be undone.
         </p>
         <label className="mt-5 block text-sm font-medium" htmlFor="confirm-delete">
