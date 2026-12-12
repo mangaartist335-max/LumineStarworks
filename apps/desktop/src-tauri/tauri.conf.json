@@ -1,0 +1,60 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "BuildBrief",
+  "version": "../package.json",
+  "identifier": "com.luminestarworks.buildbrief",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self'",
+        "img-src": "'self' data:",
+        "font-src": "'self'",
+        "connect-src": "ipc: http://ipc.localhost",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "form-action": "'none'",
+        "frame-src": "'none'"
+      },
+      "freezePrototype": true,
+      "capabilities": [
+        "startup-page",
+        "settings-page"
+      ]
+    }
+  },
+  "bundle": {
+    "active": false,
+    "publisher": "Lumine StarWorks",
+    "copyright": "© 2026 Lumine StarWorks",
+    "category": "DeveloperTool",
+    "shortDescription": "Turn your idea into a working app.",
+    "longDescription": "BuildBrief turns your idea into a clear project blueprint and a working app you can play, share and download. Describe it. Plan it. Play it.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlBNDE0MjA4QjU5NzdEQTMKUldTamZaZTFDRUpCbXNydmRvOHpiOVdEenpNd3dBc2RiNXpIZ0U3N0NmdEIxN2hKdW1rYVRXRE0K",
+      "endpoints": [],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

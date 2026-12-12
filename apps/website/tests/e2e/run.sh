@@ -32,17 +32,30 @@ $NEXT start -p 3300 > /dev/null 2>&1 &
 wait_for http://localhost:3300/
 SITE_URL=http://localhost:3300 node --experimental-strip-types --no-warnings tests/e2e/site.e2e.mjs
 
-# 2. The same site with a (test) Windows release configured.
+# 2. The same site with a (test) Windows release record published, in the
+#    format apps/desktop/scripts/release.mjs writes.
 TEST_INSTALLER_CONTENT="BuildBrief test installer $(date +%s)"
 export TEST_INSTALLER_CONTENT
 SHA=$(printf '%s' "$TEST_INSTALLER_CONTENT" | sha256sum | cut -d' ' -f1)
 SIZE=$(printf '%s' "$TEST_INSTALLER_CONTENT" | wc -c | tr -d ' ')
-NEXT_DIST_DIR=.next-release-test \
-WINDOWS_INSTALLER_URL=https://downloads.buildbrief.test/releases/1.2.0/BuildBrief-Setup.exe \
-WINDOWS_INSTALLER_SHA256="$SHA" \
-WINDOWS_INSTALLER_SIZE_BYTES="$SIZE" \
-WINDOWS_INSTALLER_VERSION=1.2.0 \
-WINDOWS_INSTALLER_RELEASE_DATE=2027-01-15 \
+RECORD_DIR="$(mktemp -d)"
+write_record() {
+  cat > "$RECORD_DIR/$1" <<JSON
+{
+  "schemaVersion": 1, "product": "BuildBrief", "version": "1.2.0", "channel": "stable",
+  "platform": "windows", "architecture": "x64", "installerType": "exe",
+  "fileName": "BuildBrief-Setup-1.2.0-x64$2.exe",
+  "downloadUrl": "https://downloads.buildbrief.test/releases/windows/x64/1.2.0/BuildBrief-Setup-1.2.0-x64$2.exe",
+  "fileSizeBytes": $SIZE, "sha256": "$SHA", "releaseDate": "2027-01-15",
+  "codeSigned": $3, "available": true, "minimumOs": "Windows 10 or 11 (64-bit)",
+  "releaseNotesUrl": "/changelog", "notes": "Test release.",
+  "updaterSignature": "dW50cnVzdGVkIGNvbW1lbnQ6IHRlc3Qgc2lnbmF0dXJlIGZvciB0aGUgd2Vic2l0ZSB0ZXN0cw=="
+}
+JSON
+}
+write_record release.json "" true
+write_record unsigned.json "-unsigned" false
+NEXT_DIST_DIR=.next-release-test WINDOWS_RELEASE_MANIFEST="$RECORD_DIR/release.json" \
   $NEXT build > /dev/null
 NEXT_DIST_DIR=.next-release-test $NEXT start -p 3301 > /dev/null 2>&1 &
 wait_for http://localhost:3301/
@@ -54,6 +67,13 @@ if NEXT_DIST_DIR=.next-broken-test WINDOWS_INSTALLER_URL=https://downloads.build
   exit 1
 fi
 echo "ok - a half-configured release fails the build instead of going live"
-rm -rf .next-release-test .next-broken-test
+
+# 4. An unsigned test build marked available must also fail the build.
+if NEXT_DIST_DIR=.next-broken-test WINDOWS_RELEASE_MANIFEST="$RECORD_DIR/unsigned.json" $NEXT build > /dev/null 2>&1; then
+  echo "not ok - an unsigned installer marked available should fail the build" >&2
+  exit 1
+fi
+echo "ok - an unsigned test build can't be published as a public download"
+rm -rf .next-release-test .next-broken-test "$RECORD_DIR"
 echo
 echo "all website end-to-end checks passed"

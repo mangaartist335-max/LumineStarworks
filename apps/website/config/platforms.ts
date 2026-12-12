@@ -2,7 +2,7 @@
 // native download when a real, validated release exists (see lib/releases.ts);
 // everything else points to the web app, which works today.
 import type { InstallerRelease, PlatformId } from "@/lib/release-info";
-import { windowsReleaseFromEnv } from "@/lib/releases";
+import { loadWindowsRelease } from "@/lib/releases";
 
 export type NativeStatus = "available" | "coming-soon" | "not-available";
 
@@ -20,8 +20,9 @@ export interface PlatformEntry {
   webSteps: string[];
 }
 
-export function getPlatforms(env: Record<string, string | undefined> = process.env): PlatformEntry[] {
-  const windows = windowsReleaseFromEnv(env);
+/** Read once per build; every page shows the same release. */
+export async function getPlatforms(env: Record<string, string | undefined> = process.env): Promise<PlatformEntry[]> {
+  const { release: windows } = await loadWindowsRelease(env);
   return [
     {
       id: "windows",
@@ -32,7 +33,7 @@ export function getPlatforms(env: Record<string, string | undefined> = process.e
         : "Use the full BuildBrief app in Microsoft Edge or Google Chrome today, and install it as an app with its own window.",
       nativeStatus: windows ? "available" : "coming-soon",
       nativeNote: windows
-        ? "The desktop installer adds BuildBrief to your Start menu. Your projects stay in sync with the web."
+        ? "The setup wizard adds BuildBrief to your Start menu, and BuildBrief keeps itself up to date. Your projects stay in sync with the web."
         : "A downloadable Windows installer (BuildBrief-Setup.exe) isn't released yet. When it is, it will appear right here with its version, size and checksum.",
       release: windows,
       webSteps: [

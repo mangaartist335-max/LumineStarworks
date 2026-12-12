@@ -15,8 +15,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/support" },
 };
 
-export default function SupportPage() {
-  const platforms = getPlatforms();
+export default async function SupportPage() {
+  const platforms = await getPlatforms();
   return (
     <>
       <PageHero eyebrow="Help center" title="How can we help?" description="Answers to common questions, installation help for every device, and a real person on email." />

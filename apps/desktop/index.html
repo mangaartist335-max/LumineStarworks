@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BuildBrief</title>
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/startup.css" />
+    <script type="module" src="/src/startup.ts"></script>
+  </head>
+  <body class="startup">
+    <div class="backdrop" aria-hidden="true">
+      <div class="sky"></div>
+      <div class="glow"></div>
+    </div>
+
+    <main class="stage">
+      <div class="brand">
+        <div class="mark" id="mark"></div>
+        <h1>BuildBrief</h1>
+        <p class="tagline">Describe it. Plan it. Play it.</p>
+      </div>
+
+      <section id="progress" class="progress" aria-label="Starting BuildBrief">
+        <ol class="steps" aria-live="polite">
+          <li data-step="prefs" data-state="active"><span class="dot" aria-hidden="true"></span><span>Loading your preferences</span></li>
+          <li data-step="connect" data-state="waiting"><span class="dot" aria-hidden="true"></span><span>Connecting to BuildBrief</span></li>
+          <li data-step="open" data-state="waiting"><span class="dot" aria-hidden="true"></span><span>Opening your workspace</span></li>
+        </ol>
+        <div class="bar" role="progressbar" aria-label="Startup progress" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
+          <span id="bar-fill"></span>
+        </div>
+      </section>
+
+      <section id="problem" class="problem" hidden aria-labelledby="problem-title">
+        <h2 id="problem-title">You're offline</h2>
+        <p id="problem-body"></p>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="retry">Try again</button>
+          <button type="button" class="btn" id="open-exports">Open exports folder</button>
+          <button type="button" class="btn btn-quiet" id="open-settings">Settings</button>
+        </div>
+        <p class="retry-note" id="retry-note" aria-live="polite"></p>
+        <p class="detail selectable" id="problem-detail"></p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span id="version">BuildBrief</span>
+      <span>Developed by Lumine StarWorks</span>
+    </footer>
+  </body>
+</html>

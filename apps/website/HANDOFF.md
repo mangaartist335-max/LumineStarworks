@@ -173,6 +173,8 @@ Re-measure on the deployed site once it's live. Vercel's Speed Insights is the e
 
 ## 5. Windows desktop app: packaging plan
 
+> **Update (Phase 2):** the desktop app now exists in [`apps/desktop`](../desktop/README.md), built with Tauri 2 and a custom NSIS wizard. The website reads its release record (`WINDOWS_RELEASE_MANIFEST`), has `/download/thank-you`, and serves the update feed. The plan below is kept for history; the desktop docs describe what was actually built.
+
 ### Recommendation: Tauri 2, loading the hosted app
 
 The BuildBrief app can't be exported as static files, because it depends on a server:

@@ -129,7 +129,7 @@ function PlatformPanel({ entry, appUrl, supportEmail }: { entry: PlatformEntry; 
         <p className="mt-2 text-silver">{entry.summary}</p>
 
         {release ? (
-          <InstallerDownload release={release} appUrl={appUrl} supportEmail={supportEmail} />
+          <InstallerDownload release={release} supportEmail={supportEmail} />
         ) : (
           <div className="mt-6 space-y-3">
             {entry.id !== "web" ? (
@@ -175,8 +175,7 @@ function PlatformPanel({ entry, appUrl, supportEmail }: { entry: PlatformEntry; 
   );
 }
 
-function InstallerDownload({ release, appUrl, supportEmail }: { release: InstallerRelease; appUrl: string; supportEmail: string }) {
-  const [started, setStarted] = useState(false);
+function InstallerDownload({ release, supportEmail }: { release: InstallerRelease; supportEmail: string }) {
   const [copied, setCopied] = useState(false);
   const fileName = releaseFileName(release);
 
@@ -192,48 +191,19 @@ function InstallerDownload({ release, appUrl, supportEmail }: { release: Install
 
   return (
     <div className="mt-6">
-      <a
-        href={release.url}
-        download={fileName}
-        rel="noopener"
-        onClick={() => setStarted(true)}
+      {/* The thank-you page starts the download and walks through installing. */}
+      <Link
+        href={`/download/thank-you?platform=${release.platform}`}
         className={buttonClasses({ size: "lg" })}
         data-testid="installer-download"
       >
         <Download className="h-4 w-4" aria-hidden="true" />
-        Download {fileName}
-      </a>
+        Download BuildBrief-Setup.exe
+      </Link>
       <p className="mt-2 text-xs text-silver">
         Version {release.version} · {formatBytes(release.sizeBytes)} · {release.architecture}
         {release.channel === "beta" ? " · Beta" : ""}
       </p>
-
-      {started ? (
-        <div role="status" className="mt-5 rounded-2xl border border-success/30 bg-success/[0.07] p-4 text-sm">
-          <p className="font-medium text-white">
-            Downloading BuildBrief {release.version} for Windows ({fileName})
-          </p>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-silver">
-            <li>Open {fileName} from your Downloads folder.</li>
-            <li>Follow the BuildBrief setup wizard.</li>
-            <li>Launch BuildBrief and sign in, or create a free account.</li>
-          </ol>
-          <p className="mt-3 text-silver">
-            Download didn&apos;t start?{" "}
-            <a href={release.url} download={fileName} rel="noopener" className="text-white underline underline-offset-4">
-              Try again
-            </a>
-            {" · "}
-            <Link href="/support#installation" className="text-white underline underline-offset-4">
-              Help center
-            </Link>
-            {" · "}
-            <a href={appUrl} className="text-white underline underline-offset-4">
-              Continue in your browser
-            </a>
-          </p>
-        </div>
-      ) : null}
 
       <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 rounded-2xl border border-line bg-white/[0.02] p-4 text-sm">
         <dt className="text-silver">Version</dt>
@@ -246,6 +216,8 @@ function InstallerDownload({ release, appUrl, supportEmail }: { release: Install
         <dd>{release.minimumOs}</dd>
         <dt className="text-silver">Processor</dt>
         <dd>{release.architecture === "x64" ? "64-bit (x64)" : release.architecture === "arm64" ? "ARM64" : "Universal"}</dd>
+        <dt className="text-silver">File</dt>
+        <dd className="break-all">{fileName}</dd>
         <dt className="text-silver">Format</dt>
         <dd>{release.format === "msi" ? "Windows Installer (.msi)" : "Setup wizard (.exe)"}</dd>
         <dt className="text-silver">Code signing</dt>

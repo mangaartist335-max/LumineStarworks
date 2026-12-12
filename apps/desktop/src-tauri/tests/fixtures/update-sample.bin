@@ -1,0 +1,2 @@
+BuildBrief update signature test fixture.
+This file is signed with the BuildBrief updater key; changing one byte must fail verification.

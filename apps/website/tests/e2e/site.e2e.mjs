@@ -276,7 +276,7 @@ async function scrollThrough(page) {
     await ctx.close();
   });
 
-  await check("download center: detects the platform, never offers an installer that doesn't exist", async () => {
+  await check("download center: detects the platform, never offers an installer or update that doesn't exist", async () => {
     const expectations = [
       [UA.windows, 0, "windows", "BuildBrief for Windows"],
       [UA.mac, 0, "macos", "BuildBrief on a Mac"],
@@ -315,6 +315,19 @@ async function scrollThrough(page) {
     await axe(page, "download center");
     await page.goto(`${BASE}/download?platform=android`, { waitUntil: "networkidle" });
     await page.getByRole("heading", { name: "BuildBrief on Android" }).waitFor();
+
+    // Without a release, the thank-you page and the update feed don't pretend.
+    let downloads = 0;
+    page.on("download", () => downloads++);
+    await page.goto(`${BASE}/download/thank-you?platform=windows`, { waitUntil: "networkidle" });
+    await page.getByRole("heading", { name: "The Windows app isn't available yet" }).waitFor();
+    await page.waitForTimeout(1000);
+    assert.equal(downloads, 0, "no download starts without a release");
+    assert.equal(await page.locator('a[href$=".exe"], a[href$=".msi"]').count(), 0, "no installer links on the thank-you page");
+    assert.equal(await page.getByRole("link", { name: "Open BuildBrief in your browser" }).getAttribute("href"), APP);
+    await axe(page, "thank-you page without a release");
+    const feed = await page.request.get(`${BASE}/releases/windows/stable/latest.json`);
+    assert.equal(feed.status(), 404, "no update feed without an approved release");
     await ctx.close();
   });
 

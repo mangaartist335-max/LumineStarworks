@@ -11,6 +11,8 @@ It's a separate Next.js project that you can deploy on its own. It doesn't share
 | `/features` | What BuildBrief does, with real screenshots |
 | `/showcase` | Gallery of illustrative example projects you can play in a sandbox |
 | `/download` | Download center: detects your platform, shows release details, has browser install steps |
+| `/download/thank-you` | Starts the download and walks through installing (not indexed) |
+| `/releases/windows/stable/latest.json` | The desktop app's update feed (404 until a release is approved) |
 | `/pricing` | Free, Pro and Pro+, with the same numbers as the app; checkout happens in the app |
 | `/docs` | Getting-started guide |
 | `/changelog` | Release notes, taken from the real project history |
@@ -48,7 +50,8 @@ Copy `.env.example` to `.env.local` for local work. None of these values are sec
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | The site's own address, used for canonical links, the sitemap and sharing images | Vercel's production domain, or `http://localhost:3100` |
 | `NEXT_PUBLIC_APP_URL` | The BuildBrief web app | `https://buildbrief-beta.vercel.app` |
-| `WINDOWS_INSTALLER_*` | Windows installer release details (see below) | not set, so the page says "coming soon" |
+| `WINDOWS_RELEASE_MANIFEST` | The desktop release record (see below) | not set, so the page says "coming soon" |
+| `WINDOWS_INSTALLER_*` | Alternative: individual installer details, download page only | not set |
 
 All the other settings are typed files in `config/`, so you change them there and nowhere else:
 
@@ -64,7 +67,16 @@ All the other settings are typed files in `config/`, so you change them there an
 
 ## Publishing a Windows installer
 
-The download button stays off until a real, tested installer exists. When you have one:
+**Recommended: the release record.** The desktop app's release pipeline (`apps/desktop/docs/RELEASE_PIPELINE.md`) produces `release.json` next to each signed installer.
+1. Upload both files.
+2. Set `WINDOWS_RELEASE_MANIFEST` to the `release.json` address.
+3. Redeploy.
+
+The download page, the thank-you page and the in-app update feed then all offer that release. Two rules protect this:
+- A record is offered only when it's marked `"available": true` (owner approved).
+- A record marked available that isn't code-signed **fails the build**, so test builds can't go live.
+
+**Alternative (download page only).** The download button stays off until a real, tested installer exists. When you have one:
 
 1. **Upload it.** In Vercel, open **Storage → Create → Blob**, then upload `BuildBrief-Setup.exe` to the store. Any HTTPS file host works too. Copy the file's public `https://` address.
 2. **Get its checksum and size.**

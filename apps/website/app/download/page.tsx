@@ -12,20 +12,20 @@ export const metadata: Metadata = {
   alternates: { canonical: "/download" },
 };
 
-// Planned stages for the future Windows installer (see HANDOFF.md). Shown
-// clearly as planned; nothing here claims an installer exists.
+// The screens of the BuildBrief setup wizard (apps/desktop/installer). Shown
+// as what to expect; nothing here claims an installer is published.
 const PLANNED_INSTALL_STEPS = [
   "Welcome to BuildBrief",
-  "License agreement",
+  "Terms of Service",
   "Choose where to install",
-  "Shortcut preferences",
+  "Choose your shortcuts",
+  "Ready to install",
   "Installing BuildBrief",
-  "Installation complete",
-  "Launch BuildBrief and sign in",
+  "BuildBrief is ready",
 ];
 
-export default function DownloadPage() {
-  const platforms = getPlatforms();
+export default async function DownloadPage() {
+  const platforms = await getPlatforms();
   const windows = platforms.find((p) => p.id === "windows");
 
   return (
@@ -46,7 +46,7 @@ export default function DownloadPage() {
                 <ChevronDown className="h-4 w-4 shrink-0 text-silver transition-transform group-open:rotate-180" aria-hidden="true" />
               </summary>
               <div className="pb-5 text-sm text-silver">
-                <p>The planned BuildBrief setup wizard, branded by {SITE.company}, will take you through:</p>
+                <p>The BuildBrief setup wizard, by {SITE.company}, takes you through:</p>
                 <ol className="mt-3 grid gap-2 sm:grid-cols-2">
                   {PLANNED_INSTALL_STEPS.map((step, i) => (
                     <li key={step} className="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2 text-white/90">

@@ -20,8 +20,8 @@ export const TONE_CLASSES = {
 } as const;
 
 /** Where BuildBrief works today. Only the web app (and any validated installer) is advertised as available. */
-export function PlatformAvailability() {
-  const platforms = getPlatforms();
+export async function PlatformAvailability() {
+  const platforms = await getPlatforms();
   return (
     <Stagger className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       {platforms.map((entry) => {

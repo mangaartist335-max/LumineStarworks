@@ -1,0 +1,158 @@
+# Builds and tests BuildBrief for Windows on a real Windows machine.
+# See apps/desktop/docs/RELEASE_PIPELINE.md.
+#
+# - Pull requests that touch the desktop app: test and build an unsigned
+#   installer (download it from the run's artifacts to try it).
+# - Run it by hand (Actions → Desktop (Windows) → Run workflow) to make a
+#   release build. It's signed only when the signing secrets below exist.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD  update signing
+#   AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET            code signing
+# Repository variables:
+#   BUILDBRIEF_APP_URL, BUILDBRIEF_WEBSITE_URL, BUILDBRIEF_UPDATE_ENDPOINT,
+#   ARTIFACT_SIGNING_ENDPOINT, ARTIFACT_SIGNING_ACCOUNT, ARTIFACT_SIGNING_PROFILE,
+#   RELEASE_BASE_URL (https folder for installers, without the version)
+name: Desktop (Windows)
+
+on:
+  pull_request:
+    paths:
+      - "apps/desktop/**"
+      - ".github/workflows/desktop-windows.yml"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel
+        type: choice
+        options: [stable, beta]
+        default: stable
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/desktop
+        shell: pwsh
+    env:
+      BUILDBRIEF_APP_URL: ${{ vars.BUILDBRIEF_APP_URL }}
+      BUILDBRIEF_WEBSITE_URL: ${{ vars.BUILDBRIEF_WEBSITE_URL }}
+      BUILDBRIEF_UPDATE_ENDPOINT: ${{ vars.BUILDBRIEF_UPDATE_ENDPOINT }}
+      BUILDBRIEF_CHANNEL: ${{ inputs.channel || 'stable' }}
+      IS_RELEASE: ${{ github.event_name == 'workflow_dispatch' }}
+      HAS_CODE_SIGNING: ${{ secrets.AZURE_CLIENT_ID != '' && vars.ARTIFACT_SIGNING_ACCOUNT != '' }}
+      HAS_UPDATE_SIGNING: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Install NSIS
+        run: |
+          choco install nsis -y --no-progress
+          "${env:ProgramFiles(x86)}\NSIS" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests (pages)
+        run: npm test
+
+      - name: Unit tests (Rust)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+
+      - name: Set up code signing
+        if: env.IS_RELEASE == 'true' && env.HAS_CODE_SIGNING == 'true'
+        run: |
+          nuget install Microsoft.Trusted.Signing.Client -OutputDirectory "$env:RUNNER_TEMP\signing" -NonInteractive
+          $dlib = Get-ChildItem "$env:RUNNER_TEMP\signing" -Recurse -Filter Azure.CodeSigning.Dlib.dll |
+            Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          if (-not $dlib) { throw "Azure.CodeSigning.Dlib.dll not found" }
+          "ARTIFACT_SIGNING_DLIB=$($dlib.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "SIGN_CMD=powershell -NoProfile -ExecutionPolicy Bypass -File $PWD\scripts\sign-windows.ps1" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Build BuildBrief and its setup wizard
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          ARTIFACT_SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          ARTIFACT_SIGNING_ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          ARTIFACT_SIGNING_PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+        run: ./scripts/build-windows.ps1
+
+      - name: Install, check and uninstall (silent)
+        run: |
+          $setup = Get-ChildItem release-out\BuildBrief-Setup-*.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup exited with $($p.ExitCode)" }
+          $dir = "$env:LOCALAPPDATA\Programs\BuildBrief"
+          foreach ($f in "BuildBrief.exe", "uninstall.exe", "THIRD_PARTY_NOTICES.txt", "LICENSE.txt") {
+            if (-not (Test-Path "$dir\$f")) { throw "$f wasn't installed" }
+          }
+          $key = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\com.luminestarworks.buildbrief"
+          if ($key.Publisher -ne "Lumine StarWorks") { throw "Publisher is '$($key.Publisher)'" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\BuildBrief.lnk")) { throw "No Start menu shortcut" }
+          # The app starts and stays up (WebView2 is preinstalled on GitHub's Windows images).
+          $app = Start-Process "$dir\BuildBrief.exe" -PassThru
+          Start-Sleep -Seconds 15
+          if ($app.HasExited) { throw "BuildBrief.exe exited early with $($app.ExitCode)" }
+          Stop-Process -Id $app.Id -Force
+          # The uninstaller hands over to a copy of itself, so give it a moment.
+          Start-Process "$dir\uninstall.exe" -ArgumentList "/S" -Wait
+          Start-Sleep -Seconds 10
+          if (Test-Path "$dir\BuildBrief.exe") { throw "Uninstall left BuildBrief.exe behind" }
+          Write-Host "Install, launch and uninstall all worked."
+
+      - name: Check signatures
+        if: env.IS_RELEASE == 'true' && env.HAS_CODE_SIGNING == 'true'
+        run: |
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          foreach ($f in Get-ChildItem release-out\BuildBrief-Setup-*.exe) {
+            & $signtool.FullName verify /pa /v $f.FullName
+            if ($LASTEXITCODE -ne 0) { throw "$($f.Name) isn't validly signed" }
+          }
+
+      - name: Update signature and release record
+        if: env.IS_RELEASE == 'true' && env.HAS_UPDATE_SIGNING == 'true' && vars.RELEASE_BASE_URL != ''
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $setup = Get-ChildItem release-out\BuildBrief-Setup-*.exe | Select-Object -First 1
+          node scripts/release.mjs $setup.FullName --base-url "${{ vars.RELEASE_BASE_URL }}/$version/" --channel "$env:BUILDBRIEF_CHANNEL"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: buildbrief-windows-${{ github.run_number }}
+          path: |
+            apps/desktop/release-out/BuildBrief-Setup-*.exe
+            apps/desktop/release-out/*.sig
+            apps/desktop/release-out/release.json
+            apps/desktop/release-out/latest.json
+            apps/desktop/release-out/THIRD_PARTY_NOTICES.txt
+          if-no-files-found: error
+          retention-days: 30
