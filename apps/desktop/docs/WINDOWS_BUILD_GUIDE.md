@@ -27,7 +27,7 @@ npm run test:rust      # Rust unit tests + update-signature tests
 ## On Windows (MSVC)
 
 **Prerequisites:**
-- Node.js 20+;
+- Node.js 22+;
 - Rust (stable, from rustup.rs);
 - Visual Studio 2022 Build Tools with "Desktop development with C++";
 - NSIS 3.08+ (`winget install NSIS.NSIS`), with `makensis` on your PATH;
