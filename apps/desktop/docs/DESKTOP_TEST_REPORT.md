@@ -42,6 +42,10 @@ This test caught a real build-script bug (the WebView2 loader was left out of on
 - **Site links:** the site's own links (Sample blueprint) stay inside the app.
 - **No connection:** the app showed the offline screen with the real reason, a countdown and the actions.
 
+## Real Windows (GitHub Actions, `windows-latest`)
+
+The `desktop-windows` workflow passed on commit f846964 (run 49038775097): type check, page tests, Rust tests, the MSVC build of `BuildBrief.exe` and its NSIS setup wizard, then a silent install, check and uninstall on a real Windows Server machine. The unsigned build is kept as the run's `buildbrief-windows` artifact for testing only. Signing steps were skipped because no certificate is configured yet.
+
 ## Not tested yet (needs Windows, credentials or an account)
 
 | Area | Why not | How to test |

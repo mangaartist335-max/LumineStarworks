@@ -32,7 +32,7 @@
 | --- | --- | --- |
 | 1 | ❌ | Node 20 can't run the TypeScript unit tests. Switched to Node 22. |
 | 2 | ❌ | After the type check, page tests and **all Rust tests passed on Windows**, the page build loaded the repository root's Tailwind config. Fixed by giving the desktop pages their own (empty) PostCSS config. |
-| 3 | See the PR | — |
+| 3 | ✅ Passed on GitHub's `windows-latest` machine (commit f846964): type check, page and Rust unit tests, MSVC build of BuildBrief and its setup wizard, silent install, check and uninstall. Signing steps skipped (no certificate yet). | Workflow run 49038775097 |
 
 ## Not done (needs a Windows PC, an account, credentials or the owner)
 
