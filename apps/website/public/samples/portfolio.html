@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Juniper Studio — Illustration &amp; Design</title>
+<style>
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:#faf7f2;color:#1d1b26;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  a{color:inherit}
+  header{position:sticky;top:0;z-index:5;background:rgba(250,247,242,.88);backdrop-filter:blur(8px);border-bottom:1px solid #ebe5da}
+  .bar{max-width:1040px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{font-weight:800;letter-spacing:-.03em;font-size:19px;text-decoration:none}
+  nav a{margin-left:18px;text-decoration:none;font-size:15px;color:#4a4658}
+  nav a:hover{color:#1d1b26}
+  .hero{max-width:1040px;margin:0 auto;padding:56px 20px 28px}
+  .hero h1{font-size:clamp(34px,6vw,60px);line-height:1.04;letter-spacing:-.04em;margin:0 0 14px;max-width:760px}
+  .hero p{color:#5a566a;max-width:560px;margin:0}
+  .filters{max-width:1040px;margin:0 auto;padding:10px 20px 6px;display:flex;gap:8px;flex-wrap:wrap}
+  .chip{font:inherit;font-size:14px;border:1px solid #ddd5c7;background:#fff;border-radius:999px;padding:7px 14px;cursor:pointer}
+  .chip[aria-pressed=true]{background:#1d1b26;color:#fff;border-color:#1d1b26}
+  .grid{max-width:1040px;margin:0 auto;padding:14px 20px 40px;display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  .card{all:unset;cursor:pointer;display:block;border-radius:18px;overflow:hidden;background:#fff;border:1px solid #ebe5da;transition:transform .25s,box-shadow .25s}
+  .card:hover{transform:translateY(-4px);box-shadow:0 18px 40px -20px rgba(29,27,38,.35)}
+  .card:focus-visible{outline:3px solid #7444e3;outline-offset:3px}
+  .art{aspect-ratio:4/3;position:relative;overflow:hidden}
+  .art span{position:absolute;border-radius:50%;filter:blur(.3px)}
+  .meta{padding:12px 14px}
+  .meta b{display:block;font-size:15px}
+  .meta small{color:#7a7589}
+  section.info{max-width:1040px;margin:0 auto;padding:30px 20px;display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .box{background:#fff;border:1px solid #ebe5da;border-radius:18px;padding:20px}
+  h2{font-size:24px;letter-spacing:-.02em;margin:0 0 8px}
+  label{display:block;font-size:14px;margin:10px 0 4px;color:#4a4658}
+  input,textarea{width:100%;font:inherit;border:1px solid #ddd5c7;border-radius:10px;padding:10px;background:#fffdf9}
+  button.send{margin-top:12px;font:inherit;font-weight:700;color:#fff;background:#1d1b26;border:0;border-radius:999px;padding:10px 18px;cursor:pointer}
+  dialog{border:0;border-radius:20px;padding:0;max-width:min(640px,92vw);width:100%}
+  dialog::backdrop{background:rgba(20,18,30,.55)}
+  .dlg-art{aspect-ratio:16/9;position:relative;overflow:hidden}
+  .dlg-body{padding:18px 20px}
+  .close{float:right;font:inherit;border:0;background:#f1ece3;border-radius:999px;width:34px;height:34px;cursor:pointer}
+  footer{text-align:center;color:#7a7589;font-size:13px;padding:24px}
+</style>
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="#top">Juniper Studio</a><nav aria-label="Site"><a href="#work">Work</a><a href="#about">About</a><a href="#contact">Contact</a></nav></div></header>
+<main id="top">
+  <div class="hero">
+    <h1>Bright illustration for books, brands and the odd mural.</h1>
+    <p>A small independent studio drawing playful, colourful worlds. Pick a category to explore the work.</p>
+  </div>
+  <div class="filters" id="work" role="group" aria-label="Filter projects"></div>
+  <div class="grid" id="grid"></div>
+  <section class="info">
+    <div class="box" id="about"><h2>About</h2><p>Juniper Studio makes picture-book spreads, packaging, brand mascots and animated loops. Every project starts with a sketchbook page and a cup of tea.</p></div>
+    <div class="box" id="contact">
+      <h2>Say hello</h2>
+      <form id="form">
+        <label for="name">Name</label><input id="name" required autocomplete="off">
+        <label for="msg">Project idea</label><textarea id="msg" rows="3" required></textarea>
+        <button class="send" type="submit">Send</button>
+        <p id="sent" role="status" style="color:#2f7d5b;margin:10px 0 0"></p>
+      </form>
+    </div>
+  </section>
+</main>
+<footer>Juniper Studio · an example portfolio site</footer>
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <div class="dlg-art" id="dlg-art"></div>
+  <div class="dlg-body"><button class="close" id="close" aria-label="Close">✕</button><h2 id="dlg-title"></h2><p id="dlg-cat" style="color:#7a7589;margin:0 0 8px"></p><p id="dlg-text" style="margin:0"></p></div>
+</dialog>
+<script>
+  var projects = [
+    {t:"The Lantern Fox", c:"Illustration", d:"A 32-page picture book about a fox who carries the moon home.", p:["#ffb86b","#3b2a6b","#ffd7a0"]},
+    {t:"Sprout Tea Co.", c:"Branding", d:"Packaging and a cheerful leaf mascot for an organic tea brand.", p:["#7ed6a5","#1f5c4a","#e8ffd6"]},
+    {t:"Morning Commute", c:"Motion", d:"A looping animation of a sleepy city waking up, made for a transit app.", p:["#8ab6ff","#2c3e7a","#ffe08a"]},
+    {t:"Tide Pool Friends", c:"Illustration", d:"Editorial illustrations for a children's science magazine.", p:["#5fd0d6","#1d4e6b","#ff9fb2"]},
+    {t:"Night Market", c:"Illustration", d:"A wraparound mural for a neighbourhood food hall.", p:["#ff7a8a","#2a1f4f","#ffd36b"]},
+    {t:"Pebble Coffee", c:"Branding", d:"Logo, cups and a hand-drawn menu board for a tiny café.", p:["#c9a27a","#3a2a22","#f3e3cf"]},
+    {t:"Cloud Bakery", c:"Motion", d:"Animated stickers of bouncing buns for a bakery's social channels.", p:["#ffc2d4","#6b3a5a","#fff1c9"]},
+    {t:"Forest Alphabet", c:"Illustration", d:"Twenty-six woodland creatures, one for every letter.", p:["#9ccf6b","#2f4a24","#ffcf7a"]}
+  ];
+  var cats = ["All","Illustration","Branding","Motion"], active = "All";
+  function art(el, p, big){
+    el.style.background = "linear-gradient(135deg," + p[2] + "," + p[0] + ")";
+    for (var i = 0; i < (big ? 7 : 5); i++) {
+      var s = document.createElement("span"), r = 30 + ((i*37)%60);
+      s.style.width = s.style.height = r + "%"; s.style.left = ((i*29)%80 - 10) + "%"; s.style.top = ((i*43)%70 - 5) + "%";
+      s.style.background = i % 2 ? p[1] : p[0]; s.style.opacity = i % 2 ? .85 : .55; el.appendChild(s);
+    }
+  }
+  function render(){
+    var f = document.getElementById("work"); f.innerHTML = "";
+    cats.forEach(function(c){ var b = document.createElement("button"); b.className = "chip"; b.textContent = c; b.setAttribute("aria-pressed", String(c === active)); b.onclick = function(){ active = c; render(); }; f.appendChild(b); });
+    var g = document.getElementById("grid"); g.innerHTML = "";
+    projects.filter(function(p){ return active === "All" || p.c === active; }).forEach(function(p){
+      var card = document.createElement("button"); card.className = "card"; card.setAttribute("aria-label", p.t + " — " + p.c);
+      var a = document.createElement("div"); a.className = "art"; art(a, p.p);
+      var m = document.createElement("div"); m.className = "meta"; m.innerHTML = "<b></b><small></small>"; m.firstChild.textContent = p.t; m.lastChild.textContent = p.c;
+      card.appendChild(a); card.appendChild(m); card.onclick = function(){ open(p); }; g.appendChild(card);
+    });
+  }
+  function open(p){
+    var a = document.getElementById("dlg-art"); a.innerHTML = ""; art(a, p.p, true);
+    document.getElementById("dlg-title").textContent = p.t; document.getElementById("dlg-cat").textContent = p.c; document.getElementById("dlg-text").textContent = p.d;
+    document.getElementById("dlg").showModal();
+  }
+  document.getElementById("close").onclick = function(){ document.getElementById("dlg").close(); };
+  document.getElementById("dlg").addEventListener("click", function(e){ if (e.target === this) this.close(); });
+  document.getElementById("form").onsubmit = function(e){ e.preventDefault(); document.getElementById("sent").textContent = "Thanks! This is an example site, so nothing was sent."; this.reset(); };
+  render();
+</script>
+</body>
+</html>

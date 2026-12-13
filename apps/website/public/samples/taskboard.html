@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flow Board</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f4f5fb;color:#1a1c2c;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:18px}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+  h1{margin:0;font-size:22px;letter-spacing:-.02em}
+  .sub{color:#6b6f86;font-size:13px}
+  form{display:flex;gap:8px;flex:1;min-width:260px;max-width:460px}
+  input{flex:1;font:inherit;border:1px solid #d9dcec;border-radius:12px;padding:10px 12px;background:#fff}
+  button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 14px;font-weight:600}
+  .add{background:#4462db;color:#fff}
+  button:focus-visible,input:focus-visible{outline:2px solid #7444e3;outline-offset:2px}
+  .cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .col{background:#e9ebf6;border-radius:18px;padding:12px;min-height:240px;transition:background .2s}
+  .col.over{background:#dfe3ff}
+  .col h2{font-size:14px;margin:2px 4px 10px;display:flex;justify-content:space-between;color:#3a3e57}
+  .count{background:#fff;border-radius:999px;padding:0 9px;font-size:12px;line-height:22px}
+  .task{background:#fff;border-radius:12px;padding:10px 10px 8px;margin-bottom:8px;box-shadow:0 1px 2px rgba(20,24,60,.08);cursor:grab;animation:pop .25s ease}
+  @keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+  .task.done .txt{text-decoration:line-through;color:#8a8ea6}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;margin-bottom:6px}
+  .actions{display:flex;justify-content:flex-end;gap:4px;margin-top:6px}
+  .actions button{padding:4px 9px;font-size:13px;background:#f1f2fa;color:#3a3e57}
+  .empty{color:#8a8ea6;font-size:13px;text-align:center;padding:18px 0}
+  .clear{background:transparent;color:#6b6f86;font-size:13px;padding:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Flow Board</h1><div class="sub" id="summary"></div></div>
+    <form id="form"><label for="new" style="position:absolute;left:-9999px">New task</label><input id="new" placeholder="Add a task, e.g. Book dentist" autocomplete="off" maxlength="80"><button class="add" type="submit">Add</button></form>
+  </header>
+  <div class="cols" id="cols"></div>
+</div>
+<script>
+  var COLS = [{id:"todo",name:"To do"},{id:"doing",name:"Doing"},{id:"done",name:"Done"}];
+  var TAGS = {Home:["#ffe6c7","#9a5b12"], Work:["#dfe6ff","#2d47b8"], Health:["#d9f7ea","#1d7a55"], Fun:["#f3e1ff","#7a35b3"]};
+  var tasks = [
+    {id:1,t:"Plan weekend hike",c:"todo",g:"Fun"},
+    {id:2,t:"Send invoice to client",c:"doing",g:"Work"},
+    {id:3,t:"30-minute walk",c:"done",g:"Health"},
+    {id:4,t:"Fix the leaky tap",c:"todo",g:"Home"},
+    {id:5,t:"Prepare Monday slides",c:"todo",g:"Work"}
+  ], next = 6, dragId = null;
+  function move(id, dir){ var t = tasks.find(function(x){return x.id===id}); var i = COLS.findIndex(function(c){return c.id===t.c}) + dir; if (i>=0 && i<COLS.length) { t.c = COLS[i].id; render(); } }
+  function render(){
+    var root = document.getElementById("cols"); root.innerHTML = "";
+    COLS.forEach(function(col, ci){
+      var list = tasks.filter(function(t){return t.c===col.id});
+      var el = document.createElement("section"); el.className = "col"; el.setAttribute("aria-label", col.name);
+      el.innerHTML = "<h2><span></span><span class='count'></span></h2>";
+      el.querySelector("h2 span").textContent = col.name; el.querySelector(".count").textContent = list.length;
+      el.ondragover = function(e){ e.preventDefault(); el.classList.add("over"); };
+      el.ondragleave = function(){ el.classList.remove("over"); };
+      el.ondrop = function(e){ e.preventDefault(); var t = tasks.find(function(x){return x.id===dragId}); if (t) { t.c = col.id; render(); } };
+      if (!list.length) { var em = document.createElement("div"); em.className = "empty"; em.textContent = col.id === "done" ? "Nothing finished yet" : "No tasks here"; el.appendChild(em); }
+      list.forEach(function(t){
+        var card = document.createElement("article"); card.className = "task" + (t.c==="done"?" done":""); card.draggable = true;
+        card.ondragstart = function(){ dragId = t.id; };
+        var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = t.g; tag.style.background = TAGS[t.g][0]; tag.style.color = TAGS[t.g][1];
+        var txt = document.createElement("div"); txt.className = "txt"; txt.textContent = t.t;
+        var a = document.createElement("div"); a.className = "actions";
+        if (ci > 0) { var l = document.createElement("button"); l.textContent = "←"; l.setAttribute("aria-label","Move “"+t.t+"” to "+COLS[ci-1].name); l.onclick = function(){ move(t.id,-1); }; a.appendChild(l); }
+        if (ci < COLS.length-1) { var r = document.createElement("button"); r.textContent = ci===1 ? "Done ✓" : "→"; r.setAttribute("aria-label","Move “"+t.t+"” to "+COLS[ci+1].name); r.onclick = function(){ move(t.id,1); }; a.appendChild(r); }
+        var del = document.createElement("button"); del.textContent = "✕"; del.setAttribute("aria-label","Delete “"+t.t+"”"); del.onclick = function(){ tasks = tasks.filter(function(x){return x.id!==t.id}); render(); }; a.appendChild(del);
+        card.appendChild(tag); card.appendChild(txt); card.appendChild(a); el.appendChild(card);
+      });
+      if (col.id === "done" && list.length) { var cl = document.createElement("button"); cl.className = "clear"; cl.textContent = "Clear finished tasks"; cl.onclick = function(){ tasks = tasks.filter(function(x){return x.c!=="done"}); render(); }; el.appendChild(cl); }
+      root.appendChild(el);
+    });
+    var done = tasks.filter(function(t){return t.c==="done"}).length;
+    document.getElementById("summary").textContent = tasks.length ? done + " of " + tasks.length + " tasks done" : "All clear — add something new";
+  }
+  document.getElementById("form").onsubmit = function(e){
+    e.preventDefault(); var v = document.getElementById("new").value.trim(); if (!v) return;
+    var keys = Object.keys(TAGS); tasks.push({id:next++, t:v, c:"todo", g:keys[next % keys.length]}); this.reset(); render();
+  };
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "settings-page",
+  "description": "The bundled settings window.",
+  "windows": ["settings"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-startup-info",
+    "allow-get-settings",
+    "allow-update-setting",
+    "allow-set-launch-at-login",
+    "allow-choose-export-folder",
+    "allow-reset-export-folder",
+    "allow-open-exports-folder",
+    "allow-list-exports",
+    "allow-reveal-export",
+    "allow-clear-exports",
+    "allow-open-app-page",
+    "allow-open-link",
+    "allow-check-for-update",
+    "allow-install-update",
+    "allow-about-info",
+    "allow-open-licenses"
+  ]
+}

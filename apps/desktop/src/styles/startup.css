@@ -1,0 +1,228 @@
+/* Startup and offline screen (main window, before the workspace opens). */
+body.startup {
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(90% 60% at 50% -10%, rgba(85, 121, 239, 0.22), transparent 62%);
+}
+
+.glow {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: min(900px, 140vw);
+  height: 420px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(141, 92, 243, 0.45), rgba(85, 121, 239, 0.14) 55%, transparent);
+  filter: blur(32px);
+  animation: breathe 9s ease-in-out infinite;
+}
+
+.waves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.wave {
+  animation: drift 14s ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+@keyframes drift {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
+}
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 1; }
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  padding: 48px 24px 24px;
+  text-align: center;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.mark svg {
+  display: block;
+  border-radius: 26px;
+  box-shadow: 0 24px 60px -18px rgba(116, 68, 227, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.brand h1 {
+  margin: 22px 0 4px;
+  font-size: 34px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.tagline {
+  margin: 0;
+  color: var(--silver);
+  font-size: 15px;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.progress {
+  width: min(360px, 100%);
+}
+
+.steps {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+  font-size: 13.5px;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--silver-dim);
+}
+
+.steps li[data-state="active"] {
+  color: var(--white);
+}
+
+.steps li[data-state="done"] {
+  color: var(--silver);
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+}
+
+li[data-state="active"] .dot {
+  border-color: var(--lavender);
+  background: var(--lavender);
+  box-shadow: 0 0 0 4px rgba(169, 154, 248, 0.18);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+li[data-state="done"] .dot {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(169, 154, 248, 0.18); }
+  50% { box-shadow: 0 0 0 6px rgba(169, 154, 248, 0.06); }
+}
+
+.bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  width: 6%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--electric), var(--violet));
+  transition: width 400ms ease;
+}
+
+.bar[data-step="1"] span { width: 34%; }
+.bar[data-step="2"] span { width: 67%; }
+.bar[data-step="3"] span { width: 100%; }
+
+.problem {
+  width: min(520px, 100%);
+  padding: 28px 28px 24px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: rgba(16, 19, 33, 0.78);
+  backdrop-filter: blur(16px);
+  animation: rise 300ms ease both;
+}
+
+.problem h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.problem p {
+  margin: 0;
+  color: var(--silver);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.retry-note {
+  margin-top: 14px !important;
+  font-size: 12.5px;
+  min-height: 1.5em;
+}
+
+.detail {
+  margin-top: 4px !important;
+  font-size: 12px;
+  color: var(--silver-dim) !important;
+}
+
+.footer {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  font-size: 12px;
+  color: var(--silver-dim);
+}
+
+@media (forced-colors: active) {
+  .glow, .sky, .waves { display: none; }
+  .problem { border: 1px solid CanvasText; }
+  .bar span { background: Highlight; }
+}

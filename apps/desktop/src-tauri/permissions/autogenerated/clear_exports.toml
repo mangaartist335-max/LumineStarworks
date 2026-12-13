@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-clear-exports"
+description = "Enables the clear_exports command without any pre-configured scope."
+commands.allow = ["clear_exports"]
+
+[[permission]]
+identifier = "deny-clear-exports"
+description = "Denies the clear_exports command without any pre-configured scope."
+commands.deny = ["clear_exports"]

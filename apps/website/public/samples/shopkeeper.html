@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shopkeeper</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0e1414;color:#eaf2ef;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:18px}
+  h1{margin:0;font-size:22px;letter-spacing:-.02em}
+  .sub{color:#91a39c;font-size:13px}
+  .stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin:16px 0}
+  .stat{background:#152020;border:1px solid #213030;border-radius:16px;padding:14px}
+  .stat b{display:block;font-size:24px;letter-spacing:-.02em;margin-top:4px}
+  .panel{background:#152020;border:1px solid #213030;border-radius:18px;padding:14px}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#91a39c;text-align:left;padding:8px}
+  td{padding:10px 8px;border-top:1px solid #213030}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .low{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#ffb35c;background:rgba(255,179,92,.12);border-radius:999px;padding:1px 7px}
+  .out{color:#ff7b72;background:rgba(255,123,114,.12)}
+  button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:7px 12px;font-weight:600;background:#2bb07f;color:#04140d}
+  button.ghost{background:#213030;color:#eaf2ef}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button:focus-visible,input:focus-visible{outline:2px solid #a99af8;outline-offset:2px}
+  form{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  input{font:inherit;background:#0e1414;color:#eaf2ef;border:1px solid #2a3b3b;border-radius:10px;padding:8px 10px;min-width:0}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .feed{list-style:none;margin:10px 0 0;padding:0;font-size:13px;color:#91a39c;max-height:110px;overflow:auto}
+  .scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row"><div><h1>Shopkeeper</h1><div class="sub">The Corner Shop · today's counter</div></div><button class="ghost" id="newDay">Start a new day</button></div>
+  <div class="stats">
+    <div class="stat"><span class="sub">Sales today</span><b id="revenue">$0.00</b></div>
+    <div class="stat"><span class="sub">Items sold</span><b id="sold">0</b></div>
+    <div class="stat"><span class="sub">Low on stock</span><b id="lowCount">0</b></div>
+  </div>
+  <div class="panel">
+    <div class="scroll">
+    <table>
+      <thead><tr><th>Product</th><th class="num">Price</th><th class="num">In stock</th><th class="num">Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    </div>
+    <form id="form">
+      <label for="pname" style="position:absolute;left:-9999px">Product name</label><input id="pname" placeholder="New product" required maxlength="40">
+      <label for="pprice" style="position:absolute;left:-9999px">Price</label><input id="pprice" type="number" min="0.1" step="0.05" placeholder="Price" required style="width:100px">
+      <label for="pstock" style="position:absolute;left:-9999px">Stock</label><input id="pstock" type="number" min="0" step="1" placeholder="Stock" required style="width:90px">
+      <button type="submit">Add product</button>
+    </form>
+    <ul class="feed" id="feed" aria-live="polite"></ul>
+  </div>
+</div>
+<script>
+  var items = [
+    {n:"Sourdough loaf",p:5.5,s:8},{n:"Oat milk (1L)",p:3.2,s:3},{n:"Free-range eggs (12)",p:6.9,s:12},
+    {n:"Local honey",p:9.0,s:2},{n:"Coffee beans 250g",p:12.5,s:6},{n:"Apples (1kg)",p:4.1,s:15}
+  ], revenue = 0, sold = 0;
+  function money(v){ return "$" + v.toFixed(2); }
+  function log(text){ var li = document.createElement("li"); li.textContent = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) + " · " + text; var f = document.getElementById("feed"); f.insertBefore(li, f.firstChild); }
+  function render(){
+    var tb = document.getElementById("rows"); tb.innerHTML = ""; var low = 0;
+    items.forEach(function(it, i){
+      var tr = document.createElement("tr");
+      var nameCell = document.createElement("td"); nameCell.textContent = it.n;
+      if (it.s === 0) { var o = document.createElement("span"); o.className = "low out"; o.textContent = "Sold out"; nameCell.appendChild(o); low++; }
+      else if (it.s <= 3) { var l = document.createElement("span"); l.className = "low"; l.textContent = "Low"; nameCell.appendChild(l); low++; }
+      var price = document.createElement("td"); price.className = "num"; price.textContent = money(it.p);
+      var stock = document.createElement("td"); stock.className = "num"; stock.textContent = it.s;
+      var act = document.createElement("td"); act.className = "num";
+      var sell = document.createElement("button"); sell.textContent = "Sell"; sell.disabled = it.s === 0; sell.setAttribute("aria-label", "Sell one " + it.n);
+      sell.onclick = function(){ it.s--; revenue += it.p; sold++; log("Sold " + it.n + " for " + money(it.p)); render(); };
+      var add = document.createElement("button"); add.className = "ghost"; add.textContent = "+5"; add.style.marginLeft = "6px"; add.setAttribute("aria-label", "Restock five " + it.n);
+      add.onclick = function(){ it.s += 5; log("Restocked " + it.n + " (+5)"); render(); };
+      act.appendChild(sell); act.appendChild(add);
+      tr.appendChild(nameCell); tr.appendChild(price); tr.appendChild(stock); tr.appendChild(act); tb.appendChild(tr);
+    });
+    document.getElementById("revenue").textContent = money(revenue);
+    document.getElementById("sold").textContent = sold;
+    document.getElementById("lowCount").textContent = low;
+  }
+  document.getElementById("form").onsubmit = function(e){
+    e.preventDefault();
+    var n = document.getElementById("pname").value.trim(), p = parseFloat(document.getElementById("pprice").value), s = parseInt(document.getElementById("pstock").value, 10);
+    if (!n || !(p > 0) || !(s >= 0)) return;
+    items.push({n:n, p:p, s:s}); log("Added " + n); this.reset(); render();
+  };
+  document.getElementById("newDay").onclick = function(){ revenue = 0; sold = 0; document.getElementById("feed").innerHTML = ""; log("New day started"); render(); };
+  render();
+</script>
+</body>
+</html>

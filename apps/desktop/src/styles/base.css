@@ -1,0 +1,182 @@
+/* BuildBrief desktop design tokens: the same palette as the website and app. */
+@font-face {
+  font-family: "Geist";
+  src: url("../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --midnight: #0b0b10;
+  --navy: #101321;
+  --navy-raised: #151a2c;
+  --electric: #5579ef;
+  --electric-strong: #4462db;
+  --violet: #8d5cf3;
+  --violet-strong: #7444e3;
+  --lavender: #a99af8;
+  --white: #ffffff;
+  --silver: #a0a0b8;
+  --silver-dim: #8b8ba3;
+  --success: #35c995;
+  --warning: #f5c451;
+  --danger: #f27a8a;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --radius: 12px;
+  --font: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--midnight);
+  color: var(--white);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  /* Desktop app, not a document: text isn't selectable except where useful. */
+  user-select: none;
+  cursor: default;
+}
+
+.selectable,
+input,
+textarea,
+pre,
+code {
+  user-select: text;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lavender);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--white);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--electric-strong), var(--violet-strong));
+  box-shadow: 0 6px 24px -8px rgba(116, 68, 227, 0.7);
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, var(--electric), var(--violet));
+}
+
+.btn-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--silver);
+}
+
+.btn-quiet:hover {
+  color: var(--white);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.link {
+  color: var(--lavender);
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--white);
+}
+
+/* Windows high-contrast themes */
+@media (forced-colors: active) {
+  .btn,
+  .btn-primary {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
+  }
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+}

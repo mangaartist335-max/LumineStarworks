@@ -1,0 +1,267 @@
+@import "tailwindcss";
+
+/* BuildBrief brand tokens. The palette is the official electric-blue and violet
+   scheme; *-strong variants are slightly deeper shades used behind white text
+   so buttons meet WCAG AA contrast (4.5:1). */
+:root {
+  --midnight: #0b0b10;
+  --navy: #101321;
+  --electric: #5579ef;
+  --violet: #8d5cf3;
+  --lavender: #a99af8;
+  --silver: #a0a0b8;
+  --success: #35c995;
+  --warning: #f2c45a;
+  --electric-strong: #4462db;
+  --violet-strong: #7444e3;
+  --surface: #12141f;
+  --surface-2: #171a28;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --foreground: #ffffff;
+}
+
+@theme inline {
+  --color-midnight: var(--midnight);
+  --color-navy: var(--navy);
+  --color-electric: var(--electric);
+  --color-violet: var(--violet);
+  --color-lavender: var(--lavender);
+  --color-silver: var(--silver);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-electric-strong: var(--electric-strong);
+  --color-violet-strong: var(--violet-strong);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+* {
+  border-color: var(--line);
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background: var(--midnight);
+  color: var(--foreground);
+  font-feature-settings: "ss01", "cv11";
+  overflow-x: clip;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--violet) 45%, transparent);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lavender);
+  outline-offset: 3px;
+}
+
+[id] {
+  scroll-margin-top: 6rem;
+}
+
+/* Headline gradient */
+.text-brand-gradient {
+  background: linear-gradient(110deg, #ffffff 15%, #c7d1ff 50%, #cdb8ff 85%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* A fine illuminated border for glass panels. */
+.glow-border {
+  position: relative;
+  isolation: isolate;
+}
+.glow-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    140deg,
+    rgba(141, 92, 243, 0.55),
+    rgba(255, 255, 255, 0.06) 35%,
+    rgba(255, 255, 255, 0.04) 65%,
+    rgba(85, 121, 239, 0.5)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.glass {
+  background: linear-gradient(180deg, rgba(23, 26, 40, 0.72), rgba(16, 19, 33, 0.6));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.bg-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Animated light waves (AnimatedBackground). */
+@keyframes wave-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) scaleY(1.06);
+  }
+}
+@keyframes glow-breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-rise {
+    animation: rise 0.8s cubic-bezier(0.21, 0.6, 0.35, 1) both;
+    animation-delay: var(--d, 0ms);
+  }
+}
+.animate-wave {
+  animation: wave-drift 9s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+.animate-glow {
+  animation: glow-breathe 8s ease-in-out infinite;
+}
+.animate-twinkle {
+  animation: twinkle 4s ease-in-out infinite;
+}
+.animate-float {
+  animation: float-slow 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wave,
+  .animate-glow,
+  .animate-twinkle,
+  .animate-float {
+    animation: none !important;
+  }
+}
+
+/* Native <details> accordions: smooth open where supported. */
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition:
+      block-size 0.3s ease,
+      content-visibility 0.3s allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  details::details-content {
+    transition: none !important;
+  }
+}
+
+/* Long-form text on the Documentation page. */
+.prose-docs a {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+  text-underline-offset: 4px;
+}
+.prose-docs a:hover {
+  text-decoration-color: #fff;
+}
+.prose-docs strong,
+.prose-docs em {
+  color: #fff;
+}
+.prose-docs ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.prose-docs li + li {
+  margin-top: 0.4rem;
+}
+.prose-docs li::marker {
+  color: var(--lavender);
+}
+.prose-docs code {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.85em;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 6px;
+  padding: 0.1rem 0.35rem;
+}

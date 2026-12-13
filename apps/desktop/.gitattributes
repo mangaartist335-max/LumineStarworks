@@ -1,0 +1,4 @@
+# Keep Windows line endings and bytes exactly as the installer expects.
+installer/license.txt -text
+installer/assets/*.bmp binary
+src-tauri/tests/fixtures/* -text
