@@ -199,7 +199,12 @@ function InstallerDownload({ release, supportEmail }: { release: InstallerReleas
             {release.earlyAccess ? "Early access: not code-signed yet" : "This installer isn't code-signed"}
           </p>
           <p className="mt-1.5 text-silver">
-            Because BuildBrief isn&apos;t signed yet, Windows will probably show <strong className="text-white">&ldquo;Windows protected your PC&rdquo;</strong>.
+            Your browser may stop the download at first, because BuildBrief is new. In Chrome, open your downloads, select the arrow next to
+            the file and choose <strong className="text-white">Download suspicious file</strong> (or <strong className="text-white">Keep</strong>).
+            In Edge, select <strong className="text-white">&hellip;</strong> then <strong className="text-white">Keep</strong>.
+          </p>
+          <p className="mt-1.5 text-silver">
+            Then, because BuildBrief isn&apos;t signed yet, Windows will probably show <strong className="text-white">&ldquo;Windows protected your PC&rdquo;</strong>.
             Select <strong className="text-white">More info</strong>, check the app is <strong className="text-white">BuildBrief-Setup</strong>, then
             select <strong className="text-white">Run anyway</strong>.
             {release.earlyAccess ? " A signed version is on its way and will arrive as a normal update." : ""}

@@ -154,8 +154,8 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
       <>
         <p>
           BuildBrief for Windows is available as early access from the <Link href="/download">Download page</Link>, with its version, size
-          and checksum. It isn&apos;t code-signed yet, so Windows may show &ldquo;Windows protected your PC&rdquo;: select More info, then Run
-          anyway. A signed version will arrive as an update. You can also install BuildBrief from Microsoft Edge or Google Chrome (select
+          and checksum. It isn&apos;t code-signed yet, so your browser may stop the download at first (choose Download suspicious file or
+          Keep in its downloads list), and Windows may show &ldquo;Windows protected your PC&rdquo;: select More info, then Run anyway. A signed version will arrive as an update. You can also install BuildBrief from Microsoft Edge or Google Chrome (select
           Install app).
         </p>
         <h3>Requirements</h3>
