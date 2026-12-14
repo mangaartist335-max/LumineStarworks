@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "product": "BuildBrief",
+  "version": "1.0.0",
+  "channel": "stable",
+  "platform": "windows",
+  "architecture": "x64",
+  "installerType": "exe",
+  "fileName": "BuildBrief-Setup-1.0.0-x64-unsigned.exe",
+  "downloadUrl": "https://buildbrief-website.vercel.app/releases/windows/x64/1.0.0/BuildBrief-Setup-1.0.0-x64-unsigned.exe",
+  "fileSizeBytes": 2405613,
+  "sha256": "934f0145a122a5717b788439cae105d8a79607f6d7d675328e1d69355bf8d25d",
+  "releaseDate": "2026-12-14",
+  "codeSigned": false,
+  "available": true,
+  "earlyAccess": true,
+  "minimumOs": "Windows 10 or 11 (64-bit)",
+  "releaseNotesUrl": "/changelog",
+  "notes": "BuildBrief for Windows, early access.\nThe desktop app with its own setup wizard, Start menu shortcut and Settings. Not code-signed yet: a signed version will arrive as an update.",
+  "updaterSignature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamZaZTFDRUpCbXJ3cmtZNzBDRHFacGZKWjJocTkvMXY5Sll1U3VOZmlYT3NOMW12NTV3RVNvN2xTQ2JYeXJoQXl2Qm4xK0xQa1N4OVF6eUJOc2FzZjc5eS9aaG1Lb0FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjExODMzCWZpbGU6QnVpbGRCcmllZi1TZXR1cC0xLjAuMC14NjQtdW5zaWduZWQuZXhlCXZlcnNpb246MS4wLjAKcjNJU0Z1MjRwSWJqam5ueElXRjU2cnZkLzBJRW41RmdMV1NHeTFINWRPOENrRkVHQnNBV1hoQ1lFTElkTy8vaTNxUndzT244aXUvdDgyUlM5aUFrQnc9PQo="
+}

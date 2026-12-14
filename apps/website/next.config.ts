@@ -68,6 +68,16 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
         ],
       },
+      // Published installers: each version has its own folder and never
+      // changes, so it can be cached forever and always downloads as a file.
+      {
+        source: "/releases/windows/:arch/:version/:file",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+          { key: "Content-Disposition", value: "attachment" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
     ];
   },
   async redirects() {

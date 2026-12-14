@@ -26,3 +26,16 @@ The website and the updater read **the same** record, so they can't announce dif
 - **Leave files in place.** Don't delete or overwrite the withdrawn installer: other records may reference it, and checksums must stay true.
 - **Fix forward.** Copies that already updated keep the newer version (the updater never downgrades). Ship a fixed higher version.
 - **Write it up.** Record what happened in the changelog.
+
+## Early access (unsigned) releases
+
+Until code signing is set up, the owner chose to publish BuildBrief for Windows as **labelled early access**:
+
+1. Build the installer (`apps/desktop/scripts/build-windows.sh`) with `BUILDBRIEF_APP_URL`, `BUILDBRIEF_WEBSITE_URL` and `BUILDBRIEF_UPDATE_ENDPOINT` set, then run `tests/installer/run.sh` on it.
+2. Create the record with `release.mjs <installer> --base-url https://<website>/releases/windows/x64/<version>/ --early-access`. `--early-access` only works for unsigned builds, and a signed build still needs `--approve`.
+3. Copy the installer, its `.sig` and `release.json` into `apps/website/public/releases/windows/x64/<version>/`. Each version keeps its own folder, and files there are never changed. The site serves them with `Content-Disposition: attachment` and an immutable cache.
+4. Set `WINDOWS_RELEASE_MANIFEST=public/releases/windows/x64/<version>/release.json` in the website's Vercel project and redeploy.
+
+The download page then shows an **"Early access: not code-signed yet"** notice that explains Windows' "Windows protected your PC" prompt (More info → Run anyway). The thank-you page and the guide say the same. The in-app update feed works as usual, because update signing is separate from code signing.
+
+**When signing is ready:** build and sign the next version (for example 1.0.1) through the GitHub Windows workflow, publish it with `--approve`, and point `WINDOWS_RELEASE_MANIFEST` at its record. Early-access users then get it as a normal update. Keep the old version's folder so existing links keep working.

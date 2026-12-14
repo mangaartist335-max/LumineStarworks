@@ -109,6 +109,16 @@ test("an unsigned test build can never be made available", () => {
   assert.equal(windowsReleaseFromManifest(parseReleaseManifest({ ...unsigned, available: false })), null);
 });
 
+test("an unsigned build can be offered only as labelled early access", () => {
+  const unsigned = { ...RECORD, codeSigned: false, fileName: "BuildBrief-Setup-1.2.0-x64-unsigned.exe", downloadUrl: RECORD.downloadUrl.replace("x64.exe", "x64-unsigned.exe") };
+  const release = windowsReleaseFromManifest(parseReleaseManifest({ ...unsigned, earlyAccess: true }));
+  assert.ok(release);
+  assert.equal(release.signed, false);
+  assert.equal(release.earlyAccess, true);
+  assert.throws(() => parseReleaseManifest({ ...RECORD, earlyAccess: true }), /only for unsigned/);
+  assert.equal(windowsReleaseFromManifest(parseReleaseManifest(RECORD))?.earlyAccess, false);
+});
+
 test("records with mismatched or unsafe details are rejected", () => {
   const cases: [Record<string, unknown>, RegExp][] = [
     [{ ...RECORD, downloadUrl: RECORD.downloadUrl.replace("https", "http") }, /https/],

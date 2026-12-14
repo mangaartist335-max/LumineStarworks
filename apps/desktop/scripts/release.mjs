@@ -11,6 +11,10 @@
 //   --approve             Mark the release available for public download.
 //                         Only after it passed the Windows checks and the owner
 //                         approved it. Unsigned installers can never be approved.
+//   --early-access        The owner's choice to publish an UNSIGNED build as
+//                         clearly labelled early access before code signing is
+//                         set up. The website then explains Windows' SmartScreen
+//                         prompt. Not allowed for signed builds (use --approve).
 //
 // Needs the updater signing key (never committed):
 //   TAURI_SIGNING_PRIVATE_KEY_PATH (or TAURI_SIGNING_PRIVATE_KEY) and
@@ -34,7 +38,7 @@ function fail(message) {
 }
 
 const VALUE_OPTIONS = new Set(["base-url", "channel", "notes", "date"]);
-const FLAGS = new Set(["approve"]);
+const FLAGS = new Set(["approve", "early-access"]);
 const options = {};
 const positional = [];
 const argv = process.argv.slice(2);
@@ -102,7 +106,10 @@ const codeSigned = authenticodeSigned(installer);
 if (codeSigned && unsignedName) fail("the file is signed but its name says -unsigned; rebuild it");
 if (!codeSigned && !unsignedName) fail("the file isn't Authenticode-signed but its name doesn't say -unsigned");
 const approve = flag("approve");
-if (approve && !codeSigned) fail("unsigned test builds can't be approved for public download");
+if (approve && !codeSigned) fail("unsigned test builds can't be approved for public download (use --early-access to publish one as labelled early access)");
+const earlyAccess = flag("early-access");
+if (earlyAccess && codeSigned) fail("--early-access is only for unsigned builds; use --approve for a signed one");
+if (earlyAccess && approve) fail("use either --approve or --early-access, not both");
 
 const bytes = readFileSync(installer);
 const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -140,7 +147,8 @@ const release = {
   sha256,
   releaseDate,
   codeSigned,
-  available: approve,
+  available: approve || earlyAccess,
+  ...(earlyAccess ? { earlyAccess: true } : {}),
   minimumOs: "Windows 10 or 11 (64-bit)",
   releaseNotesUrl: "/changelog",
   notes,
@@ -165,7 +173,7 @@ console.log(`  version      ${version} (${channel})`);
 console.log(`  size         ${fileSizeBytes} bytes`);
 console.log(`  sha256       ${sha256}`);
 console.log(`  code-signed  ${codeSigned ? "yes" : "no (test build only)"}`);
-console.log(`  available    ${approve ? "yes, approved for public download" : "no (add --approve after owner sign-off)"}`);
+console.log(`  available    ${approve ? "yes, approved for public download" : earlyAccess ? "yes, as labelled EARLY ACCESS (unsigned)" : "no (add --approve after owner sign-off)"}`);
 console.log(`  wrote        ${join(outDir, "release.json")}`);
 console.log(`               ${join(outDir, "latest.json")}`);
 console.log(`               ${installer}.sig`);

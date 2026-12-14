@@ -11,7 +11,9 @@ import { formatBytes, releaseFileName, type InstallerRelease } from "@/lib/relea
 const STEPS = [
   {
     title: "Open",
-    body: (file: string) => `Open ${file} from your Downloads folder, or from your browser's downloads list.`,
+    body: (file: string, signed: boolean) =>
+      `Open ${file} from your Downloads folder, or from your browser's downloads list.` +
+      (signed ? "" : " If Windows shows \u201cWindows protected your PC\u201d, select More info, then Run anyway."),
     image: "/install/wizard-1-welcome.webp",
     alt: "The BuildBrief setup wizard's welcome screen",
   },
@@ -110,7 +112,7 @@ export function DownloadThankYou({ release, appUrl }: { release: InstallerReleas
               </span>
               <span>
                 <span className="block font-medium">{step.title}</span>
-                <span className="mt-0.5 block text-sm text-silver">{step.body(file)}</span>
+                <span className="mt-0.5 block text-sm text-silver">{step.body(file, release.signed)}</span>
               </span>
             </div>
           </li>
@@ -152,7 +154,7 @@ export function DownloadThankYou({ release, appUrl }: { release: InstallerReleas
       <p className="mt-5 text-sm text-silver">
         {release.signed
           ? "BuildBrief is signed by Lumine StarWorks. If Windows asks before opening it, check that the publisher shows Lumine StarWorks."
-          : "This installer isn't code-signed, so Windows may ask you to confirm before opening it."}
+          : "This early-access installer isn't code-signed yet, so Windows will probably show \u201cWindows protected your PC\u201d. Select More info, then Run anyway. A signed version will arrive as an update."}
       </p>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-2">

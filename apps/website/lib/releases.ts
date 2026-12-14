@@ -119,6 +119,9 @@ export const releaseManifestSchema = z
     minimumOs: z.string().min(1),
     releaseNotesUrl: z.string().min(1),
     notes: z.string().optional(),
+    // The owner may publish an unsigned build as clearly labelled early access
+    // before code signing is set up. Nothing else unsigned can go live.
+    earlyAccess: z.boolean().optional(),
     updaterSignature: z.string().regex(/^[A-Za-z0-9+/=]{40,}$/, "updaterSignature must be the base64 signature"),
   })
   .superRefine((m, ctx) => {
@@ -128,8 +131,11 @@ export const releaseManifestSchema = z
       ctx.addIssue({ code: "custom", path: ["downloadUrl"], message: "downloadUrl must be a versioned address containing /<version>/" });
     }
     if (!m.fileName.includes(`-${m.version}-`)) ctx.addIssue({ code: "custom", path: ["fileName"], message: "fileName and version differ" });
-    if (m.available && !m.codeSigned) {
-      ctx.addIssue({ code: "custom", path: ["available"], message: "an installer that isn't code-signed can't be offered for public download" });
+    if (m.available && !m.codeSigned && !m.earlyAccess) {
+      ctx.addIssue({ code: "custom", path: ["available"], message: "an installer that isn't code-signed can only be offered as labelled early access" });
+    }
+    if (m.earlyAccess && m.codeSigned) {
+      ctx.addIssue({ code: "custom", path: ["earlyAccess"], message: "earlyAccess is only for unsigned builds" });
     }
     if (m.codeSigned === m.fileName.includes("-unsigned")) {
       ctx.addIssue({ code: "custom", path: ["codeSigned"], message: "codeSigned doesn't match the file name" });
@@ -165,6 +171,7 @@ export function windowsReleaseFromManifest(manifest: ReleaseManifest): Installer
     minimumOs: manifest.minimumOs,
     releaseNotesUrl: manifest.releaseNotesUrl,
     notes: manifest.notes,
+    earlyAccess: !manifest.codeSigned && manifest.earlyAccess === true,
   };
 }
 

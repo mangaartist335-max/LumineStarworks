@@ -11,6 +11,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-14",
+    title: "BuildBrief for Windows: early access",
+    tag: "New",
+    items: [
+      "A Windows 10 and 11 desktop app with its own setup wizard, Start menu shortcut and Settings window.",
+      "Early access: the installer isn't code-signed yet, so Windows may ask you to confirm before opening it. A signed version will arrive as an update.",
+      "BuildBrief checks for updates when it starts and asks before installing them.",
+    ],
+  },
+  {
     date: "2026-12-12",
     title: "Clearer allowances and a tidier phone app",
     tag: "Improved",
