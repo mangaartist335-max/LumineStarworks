@@ -13,7 +13,9 @@ const STEPS = [
     title: "Open",
     body: (file: string, signed: boolean) =>
       `Open ${file} from your Downloads folder, or from your browser's downloads list.` +
-      (signed ? "" : " If Windows shows \u201cWindows protected your PC\u201d, select More info, then Run anyway."),
+      (signed
+        ? ""
+        : " If your browser stops the download, open its downloads list and choose Download suspicious file or Keep. If Windows shows \u201cWindows protected your PC\u201d, select More info, then Run anyway."),
     image: "/install/wizard-1-welcome.webp",
     alt: "The BuildBrief setup wizard's welcome screen",
   },
