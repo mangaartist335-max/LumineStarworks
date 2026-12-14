@@ -192,6 +192,21 @@ function InstallerDownload({ release, supportEmail }: { release: InstallerReleas
 
   return (
     <div className="mt-6">
+      {!release.signed ? (
+        <div className="mb-5 rounded-2xl border border-warning/40 bg-warning/[0.08] p-4 text-sm" data-testid="early-access-notice">
+          <p className="flex items-center gap-2 font-medium text-white">
+            <ShieldAlert className="h-4 w-4 text-warning" aria-hidden="true" />
+            {release.earlyAccess ? "Early access: not code-signed yet" : "This installer isn't code-signed"}
+          </p>
+          <p className="mt-1.5 text-silver">
+            Because BuildBrief isn&apos;t signed yet, Windows will probably show <strong className="text-white">&ldquo;Windows protected your PC&rdquo;</strong>.
+            Select <strong className="text-white">More info</strong>, check the app is <strong className="text-white">BuildBrief-Setup</strong>, then
+            select <strong className="text-white">Run anyway</strong>.
+            {release.earlyAccess ? " A signed version is on its way and will arrive as a normal update." : ""}
+          </p>
+          <p className="mt-1.5 text-silver">Only download it from this page, and check its SHA-256 below if you like.</p>
+        </div>
+      ) : null}
       {/* The thank-you page starts the download and walks through installing. */}
       <Link
         href={`/download/thank-you?platform=${release.platform}`}
@@ -200,11 +215,12 @@ function InstallerDownload({ release, supportEmail }: { release: InstallerReleas
         data-testid="installer-download"
       >
         <Download className="h-4 w-4" aria-hidden="true" />
-        Download BuildBrief-Setup.exe
+        {release.earlyAccess ? "Download early access" : "Download BuildBrief-Setup.exe"}
       </Link>
       <p className="mt-2 text-xs text-silver">
         Version {release.version} · {formatBytes(release.sizeBytes)} · {release.architecture}
         {release.channel === "beta" ? " · Beta" : ""}
+        {release.earlyAccess ? " · Early access" : ""}
       </p>
       {release.notes ? (
         <div className="mt-5 rounded-2xl border border-line bg-white/[0.02] p-4 text-sm">

@@ -27,6 +27,12 @@ export interface InstallerRelease {
   releaseNotesUrl: string;
   /** Plain-text notes from the release record, when there are any. */
   notes?: string;
+  /**
+   * An unsigned early-access build the owner chose to publish before code
+   * signing is ready. The download page says so and explains Windows'
+   * SmartScreen prompt.
+   */
+  earlyAccess?: boolean;
 }
 
 /** The file name shown to people (the last part of the download URL). */

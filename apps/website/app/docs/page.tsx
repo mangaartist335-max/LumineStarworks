@@ -153,8 +153,10 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
     body: (
       <>
         <p>
-          The BuildBrief desktop app for Windows is in testing. The <Link href="/download">Download page</Link> shows when it&apos;s available,
-          with its version, size and checksum. Until then, install BuildBrief from Microsoft Edge or Google Chrome (select Install app).
+          BuildBrief for Windows is available as early access from the <Link href="/download">Download page</Link>, with its version, size
+          and checksum. It isn&apos;t code-signed yet, so Windows may show &ldquo;Windows protected your PC&rdquo;: select More info, then Run
+          anyway. A signed version will arrive as an update. You can also install BuildBrief from Microsoft Edge or Google Chrome (select
+          Install app).
         </p>
         <h3>Requirements</h3>
         <ul>
