@@ -1,8 +1,9 @@
-import { ChevronDown, ShieldCheck } from "lucide-react";
+import { ArrowRight, ChevronDown, ShieldCheck, Zap } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { DownloadCenter } from "@/components/DownloadCenter";
 import { PageHero } from "@/components/PageHero";
+import { buttonClasses } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Section";
 import { getPlatforms } from "@/config/platforms";
 import { APP_URL, SITE } from "@/config/site";
@@ -38,6 +39,22 @@ export default async function DownloadPage() {
       />
       <section className="py-14 sm:py-20" aria-label="Downloads">
         <Container>
+          <div className="glass glow-border mx-auto mb-8 flex max-w-3xl flex-col items-start gap-4 rounded-3xl p-5 sm:flex-row sm:items-center sm:p-6" data-testid="one-click-install">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-electric to-violet">
+              <Zap className="h-5 w-5 text-white" aria-hidden="true" />
+            </span>
+            <div className="flex-1">
+              <h2 className="text-lg font-semibold">Fastest: install in one click</h2>
+              <p className="mt-1 text-sm text-silver">
+                Works on Windows, Mac, Android, iPhone and iPad. No installer file and no security warnings. BuildBrief gets its own icon and window.
+              </p>
+            </div>
+            <a href={`${APP_URL}/install`} className={buttonClasses({ size: "md" })}>
+              Install BuildBrief
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
+
           <DownloadCenter platforms={platforms} appUrl={APP_URL} supportEmail={SITE.supportEmail} />
 
           {!windows?.release ? (
