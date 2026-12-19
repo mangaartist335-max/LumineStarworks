@@ -41,6 +41,19 @@ class FileImportSource implements ImportSource {
   Stream<List<int>> openRead() => file.openRead();
 }
 
+/// An in-memory file for the importer (downloaded campaign tracks and free
+/// music).
+class BytesImportSource implements ImportSource {
+  BytesImportSource(this.name, this._bytes);
+
+  @override
+  final String name;
+  final Uint8List _bytes;
+
+  @override
+  Stream<List<int>> openRead() => Stream.value(_bytes);
+}
+
 /// Lets the user choose audio files with the native picker.
 abstract class AudioFilePicker {
   /// Opens the picker. Returns an empty list when the user cancels.

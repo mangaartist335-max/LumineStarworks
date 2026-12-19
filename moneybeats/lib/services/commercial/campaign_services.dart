@@ -11,7 +11,6 @@
 // commitments: records only, not withdrawable in this version.
 
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -188,18 +187,6 @@ class CampaignParticipationService {
     if (track == null) throw CampaignFailure.fromCode('audio_unavailable');
     return (track: track, sha256: link.sha256);
   }
-}
-
-/// An in-memory file for the importer (downloaded campaign tracks).
-class BytesImportSource implements ImportSource {
-  BytesImportSource(this.name, this._bytes);
-
-  @override
-  final String name;
-  final Uint8List _bytes;
-
-  @override
-  Stream<List<int>> openRead() => Stream.value(_bytes);
 }
 
 /// What the listener has earned so far: reward commitments recorded by

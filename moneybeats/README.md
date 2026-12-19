@@ -76,6 +76,7 @@ audio filters.*
 - Invalid files are rejected with a clear reason, without stopping the rest of the batch
 - Songs, Albums, Artists and Playlists views
 - Search across titles, artists, albums, genres and years (case- and accent-insensitive, every word must match). Decades work too: "90s", "90's", "1990s" or "the 2010s". Matching genres and years open as their own pages, and Search lists your genres and decades to browse
+- **Free music:** switch Search to "Free music" to find albums that artists have shared for free on the [Internet Archive](https://archive.org), under Creative Commons or in the public domain. Open an album to see its license, then download single songs or the whole album straight into your library, ready for playlists. Only openly licensed albums are shown, and each one credits its artist and source. Songs over 60 MB are skipped
 - Sort by Recently added, Title, Artist, Album or Duration (remembered between launches)
 - Playlists: create, rename, delete, add songs, remove songs, drag to reorder
 - Liked songs, play counts and "last played" are stored per song
@@ -791,6 +792,7 @@ moneybeats/
 │   │   ├── mpv_audio_processor.dart      Desktop libmpv filter chain
 │   │   ├── waveform_service.dart         Real waveforms (PCM or MP3 frame loudness), cached
 │   │   ├── import_service.dart           File picker, tag/artwork extraction, importing
+│   │   ├── free_music/                   Internet Archive search, license checks and downloads
 │   │   ├── storage_service.dart          App-managed music, artwork, waveform and database folders
 │   │   ├── listening/                    ListeningActivityService (the engine), validation,
 │   │   │                                 coverage map, statistics

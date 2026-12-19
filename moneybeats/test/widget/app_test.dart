@@ -1,13 +1,20 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:moneybeats/core/providers.dart';
 import 'package:moneybeats/features/library/import_controller.dart';
+import 'package:moneybeats/features/library/library_providers.dart';
+import 'package:moneybeats/features/search/free_music_providers.dart';
 import 'package:moneybeats/features/player/now_playing_screen.dart';
 import 'package:moneybeats/main.dart';
 import 'package:moneybeats/models/track.dart';
+import 'package:moneybeats/services/free_music/internet_archive.dart';
 
 import '../helpers/fakes.dart';
 import '../helpers/test_env.dart';
@@ -25,6 +32,7 @@ Future<_Harness> _pumpApp(
   WidgetTester tester, {
   Size size = const Size(420, 900),
   List<Track> seed = const [],
+  List<Override> overrides = const [],
 }) async {
   final env = (await tester.runAsync(() async {
     final env = await TestEnv.create(noIsolate: true);
@@ -56,6 +64,7 @@ Future<_Harness> _pumpApp(
         storageServiceProvider.overrideWithValue(env.storage),
         audioPlayerServiceProvider.overrideWithValue(audio),
         audioFilePickerProvider.overrideWithValue(picker),
+        ...overrides,
       ],
       child: const MoneyBeatsApp(),
     ),
@@ -274,6 +283,112 @@ void main() {
     await _settle(tester);
     expect(find.text('Ocean Eyes'), findsOneWidget);
     expect(find.text('Desert Road'), findsNothing);
+  });
+
+  appTest('free music can be found and downloaded into the library', (
+    tester,
+  ) async {
+    final mp3 = File(fixturePath('tagged_with_art.mp3')).readAsBytesSync();
+    final asked = <String>[];
+    final archive = InternetArchiveClient(
+      httpClient: MockClient((req) async {
+        asked.add('${req.url.host}${req.url.path}');
+        if (req.url.path == '/advancedsearch.php') {
+          return http.Response(
+            jsonEncode({
+              'response': {
+                'docs': [
+                  {
+                    'identifier': 'night_album',
+                    'title': 'Night Album',
+                    'creator': 'Neon Rivers',
+                    'licenseurl':
+                        'https://creativecommons.org/licenses/by/4.0/',
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (req.url.path == '/metadata/night_album') {
+          return http.Response(
+            jsonEncode({
+              'd1': 'ia1.us.archive.org',
+              'dir': '/1/items/night_album',
+              'metadata': {
+                'title': 'Night Album',
+                'creator': 'Neon Rivers',
+                'licenseurl': 'https://creativecommons.org/licenses/by/4.0/',
+              },
+              'files': [
+                {
+                  'name': '01 Midnight Drive.mp3',
+                  'format': 'VBR MP3',
+                  'source': 'original',
+                  'title': 'Midnight Drive',
+                  'track': '1',
+                  'length': '0:05',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (req.url.host == 'ia1.us.archive.org') {
+          return http.Response.bytes(mp3, 200);
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    final h = await _pumpApp(
+      tester,
+      overrides: [internetArchiveClientProvider.overrideWithValue(archive)],
+    );
+
+    await tester.tap(find.byTooltip('Search'));
+    await _settle(tester);
+    await tester.tap(find.text('Free music').first);
+    await _settle(tester);
+    expect(find.text('Find free music to keep'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'synthwave');
+    await tester.pump(const Duration(milliseconds: 700));
+    await _pumpUntil(
+      tester,
+      () => find.text('Night Album').evaluate().isNotEmpty,
+    );
+    expect(find.text('Neon Rivers · CC BY 4.0'), findsOneWidget);
+
+    await tester.tap(find.text('Night Album'));
+    await _pumpUntil(
+      tester,
+      () => find.text('Midnight Drive').evaluate().isNotEmpty,
+    );
+    await _settle(tester);
+    expect(find.textContaining('Shared under CC BY 4.0'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Download Midnight Drive'));
+    await _pumpUntil(
+      tester,
+      () => find
+          .text('Added "Midnight Drive" to your library')
+          .evaluate()
+          .isNotEmpty,
+    );
+    await _settle(tester);
+    expect(
+      asked,
+      contains(
+        'ia1.us.archive.org/1/items/night_album/01%20Midnight%20Drive.mp3',
+      ),
+    );
+    final library = h.container.read(libraryTracksProvider);
+    expect(library.map((t) => t.title), ['Midnight Drive']);
+    expect(library.single.genre, 'Synthwave');
+    // Now it's in the library, it can go straight into a playlist.
+    expect(find.byTooltip('Add to playlist'), findsOneWidget);
+    expect(find.text('All in your library'), findsOneWidget);
   });
 
   appTest('desktop layout uses a sidebar and a full-width player bar', (

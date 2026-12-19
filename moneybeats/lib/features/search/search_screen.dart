@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:moneybeats/core/constants/layout.dart';
@@ -8,6 +10,8 @@ import 'package:moneybeats/core/utilities/formatters.dart';
 import 'package:moneybeats/features/library/collection_screen.dart';
 import 'package:moneybeats/features/library/library_providers.dart';
 import 'package:moneybeats/features/library/library_screen.dart';
+import 'package:moneybeats/features/search/free_music_providers.dart';
+import 'package:moneybeats/features/search/free_music_view.dart';
 import 'package:moneybeats/features/search/search_providers.dart';
 import 'package:moneybeats/widgets/artwork.dart';
 import 'package:moneybeats/widgets/common.dart';
@@ -26,15 +30,47 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     text: ref.read(searchQueryProvider),
   );
 
+  /// The free music search, sent once typing pauses.
+  late String _freeQuery = ref.read(searchQueryProvider).trim();
+  Timer? _debounce;
+
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onChanged(String text) {
+    ref.read(searchQueryProvider.notifier).set(text);
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _freeQuery = text.trim());
+    });
+  }
+
+  void _searchNow(String text) {
+    _debounce?.cancel();
+    setState(() => _freeQuery = text.trim());
+  }
+
+  void _setText(String text) {
+    _controller.text = text;
+    _controller.selection = TextSelection.collapsed(offset: text.length);
+    ref.read(searchQueryProvider.notifier).set(text);
+    _searchNow(text);
+  }
+
+  void _setSource(SearchSource source) {
+    ref.read(searchSourceProvider.notifier).set(source);
+    _searchNow(_controller.text);
   }
 
   @override
   Widget build(BuildContext context) {
     final query = ref.watch(searchQueryProvider);
+    final source = ref.watch(searchSourceProvider);
+    final free = source == SearchSource.freeMusic;
     final results = ref.watch(searchResultsProvider);
     final hasLibrary = ref.watch(libraryTracksProvider).isNotEmpty;
     final audio = ref.read(audioPlayerServiceProvider);
@@ -86,31 +122,63 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                   child: TextField(
                     controller: _controller,
-                    onChanged: ref.read(searchQueryProvider.notifier).set,
+                    onChanged: _onChanged,
+                    onSubmitted: _searchNow,
                     textInputAction: TextInputAction.search,
                     style: const TextStyle(
                       color: AppColors.textPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Songs, artists, albums, genres or years',
+                      hintText: free
+                          ? 'Search free music to download'
+                          : 'Songs, artists, albums, genres or years',
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: query.isEmpty
                           ? null
                           : IconButton(
                               tooltip: 'Clear',
                               icon: const Icon(Icons.close_rounded),
-                              onPressed: () {
-                                _controller.clear();
-                                ref.read(searchQueryProvider.notifier).set('');
-                              },
+                              onPressed: () => _setText(''),
                             ),
                     ),
                   ),
                 ),
               ),
             ),
-            if (query.trim().isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.gutter,
+                  0,
+                  AppSpacing.gutter,
+                  AppSpacing.xs,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SegmentedButton<SearchSource>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: SearchSource.library,
+                        icon: Icon(Icons.library_music_rounded),
+                        label: Text('Your library'),
+                      ),
+                      ButtonSegment(
+                        value: SearchSource.freeMusic,
+                        icon: Icon(Icons.public_rounded),
+                        label: Text('Free music'),
+                      ),
+                    ],
+                    selected: {source},
+                    onSelectionChanged: (s) => _setSource(s.first),
+                  ),
+                ),
+              ),
+            ),
+            if (free)
+              FreeMusicResults(query: _freeQuery, onSuggestion: _setText)
+            else if (query.trim().isEmpty)
               ..._browse(context, open, hasLibrary)
             else if (results.isEmpty)
               SliverFillRemaining(
@@ -118,7 +186,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 child: EmptyState(
                   icon: Icons.search_off_rounded,
                   title: 'No matches for "$query"',
-                  message: 'Check the spelling, or try an artist, album, genre or year.',
+                  message:
+                      'Check the spelling, or try an artist, album, genre or '
+                      'year. You can also look for it in free music.',
+                  actionLabel: 'Search free music',
+                  actionIcon: Icons.public_rounded,
+                  onAction: () => _setSource(SearchSource.freeMusic),
                 ),
               )
             else ...[
@@ -287,6 +360,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         const [Color(0xFF7C8AA5), Color(0xFF2D3648)],
         () => open(const CollectionRef.recentlyPlayed()),
       ),
+      (
+        'Free music',
+        Icons.public_rounded,
+        const [Color(0xFF22A3C4), Color(0xFF1E3A8A)],
+        () => _setSource(SearchSource.freeMusic),
+      ),
     ];
 
     return [
@@ -301,7 +380,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           child: Text(
             hasLibrary
                 ? 'Browse your library'
-                : 'Import music to start searching',
+                : 'Import music, or find free music to download',
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
