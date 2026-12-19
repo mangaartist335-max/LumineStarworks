@@ -8,6 +8,7 @@ import 'package:moneybeats/features/library/library_providers.dart';
 import 'package:moneybeats/features/library/playlist_dialogs.dart';
 import 'package:moneybeats/features/library/playlist_providers.dart';
 import 'package:moneybeats/features/player/playback_providers.dart';
+import 'package:moneybeats/models/collections.dart';
 import 'package:moneybeats/models/library_query.dart';
 import 'package:moneybeats/models/track.dart';
 import 'package:moneybeats/widgets/artwork.dart';
@@ -25,6 +26,8 @@ sealed class CollectionRef {
   const factory CollectionRef.album(String albumKey) = AlbumRef;
   const factory CollectionRef.artist(String name) = ArtistRef;
   const factory CollectionRef.playlist(String playlistId) = PlaylistRef;
+  const factory CollectionRef.genre(String name) = GenreRef;
+  const factory CollectionRef.years(YearSpan span) = YearsRef;
 }
 
 class LikedSongsRef extends CollectionRef {
@@ -56,6 +59,16 @@ class ArtistRef extends CollectionRef {
 class PlaylistRef extends CollectionRef {
   const PlaylistRef(this.playlistId);
   final String playlistId;
+}
+
+class GenreRef extends CollectionRef {
+  const GenreRef(this.name);
+  final String name;
+}
+
+class YearsRef extends CollectionRef {
+  const YearsRef(this.span);
+  final YearSpan span;
 }
 
 class _CollectionData {
@@ -176,6 +189,28 @@ _CollectionData _resolve(WidgetRef ref, CollectionRef collection) {
             .firstOrNull,
         playlistId: playlistId,
         emptyMessage: 'Add songs from their menu with "Add to playlist".',
+      );
+    case GenreRef(:final name):
+      final genre = ref.watch(genreByNameProvider(name));
+      if (genre == null) return _missing('Genre');
+      return _CollectionData(
+        kind: 'Genre',
+        title: genre.name,
+        tracks: genre.tracks,
+        seed: 'genre-${genre.name}',
+        icon: Icons.category_rounded,
+        artworkPath: genre.artworkPath,
+      );
+    case YearsRef(:final span):
+      final tracks = ref.watch(tracksInYearsProvider(span));
+      return _CollectionData(
+        kind: span.isDecade ? 'Decade' : 'Year',
+        title: span.label,
+        subtitle: span.isDecade ? '${span.from} to ${span.to}' : null,
+        tracks: tracks,
+        seed: 'years-${span.from}-${span.to}',
+        icon: Icons.calendar_month_rounded,
+        emptyMessage: 'No songs from ${span.label} in your library yet.',
       );
   }
 }

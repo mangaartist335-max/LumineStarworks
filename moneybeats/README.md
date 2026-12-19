@@ -75,7 +75,7 @@ audio filters.*
 - Duplicates are detected by content (SHA-1), even when the file name differs
 - Invalid files are rejected with a clear reason, without stopping the rest of the batch
 - Songs, Albums, Artists and Playlists views
-- Search across titles, artists and albums (case- and accent-insensitive, every word must match)
+- Search across titles, artists, albums, genres and years (case- and accent-insensitive, every word must match). Decades work too: "90s", "90's", "1990s" or "the 2010s". Matching genres and years open as their own pages, and Search lists your genres and decades to browse
 - Sort by Recently added, Title, Artist, Album or Duration (remembered between launches)
 - Playlists: create, rename, delete, add songs, remove songs, drag to reorder
 - Liked songs, play counts and "last played" are stored per song
@@ -224,7 +224,7 @@ from Phase 2 (shown as "Earlier listen").*
 Every figure is calculated from playback actually stored on the device.
 
 **Listening history** (the clock button):
-- search by song, artist or album
+- search by song, artist, album, genre, year or decade
 - filter: All, Completed or Skipped
 - dates: Any time, Today, 7 days, 30 days or This year
 - sort by most recent or longest listening

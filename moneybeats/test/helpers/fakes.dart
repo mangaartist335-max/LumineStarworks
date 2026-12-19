@@ -22,6 +22,8 @@ Track makeTrack(
   bool isFavorite = false,
   DateTime? favoritedAt,
   String? filePath,
+  String? genre,
+  int? year,
 }) {
   return Track(
     id: id,
@@ -37,6 +39,8 @@ Track makeTrack(
     lastPlayedAt: lastPlayedAt,
     isFavorite: isFavorite,
     favoritedAt: favoritedAt,
+    genre: genre,
+    year: year,
   );
 }
 

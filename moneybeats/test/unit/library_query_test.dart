@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneybeats/models/collections.dart';
 import 'package:moneybeats/models/library_query.dart';
 
 import '../helpers/fakes.dart';
@@ -164,5 +165,86 @@ void main() {
       LibraryQuery.normalize("Beyoncé's  Café-Noir!"),
       'beyonce s cafe noir',
     );
+  });
+
+  group('genre and year', () {
+    final music = [
+      makeTrack('a', title: 'Sunrise', genre: 'Hip-Hop', year: 1994),
+      makeTrack('b', title: 'Moonlight', genre: 'hip hop', year: 1999),
+      makeTrack('c', title: 'Neon', genre: 'Synthwave', year: 2015),
+      makeTrack('d', title: 'Rainfall', genre: 'Rock', year: 2001),
+      makeTrack('e', title: 'Untagged'),
+    ];
+    List<String> ids(List<dynamic> tracks) => [for (final t in tracks) t.id];
+
+    test('search matches genre tags', () {
+      expect(ids(LibraryQuery.search(music, 'synthwave')), ['c']);
+      expect(ids(LibraryQuery.search(music, 'hip hop')), ['b', 'a']);
+    });
+
+    test('search matches an exact year', () {
+      expect(ids(LibraryQuery.search(music, '2001')), ['d']);
+    });
+
+    test('decades match every song released in them, however typed', () {
+      for (final q in ['90s', "90's", '1990s', 'the 90s', '’90s']) {
+        expect(ids(LibraryQuery.search(music, q)), ['b', 'a'], reason: q);
+      }
+      expect(ids(LibraryQuery.search(music, '2010s')), ['c']);
+      expect(ids(LibraryQuery.search(music, '00s')), ['d']);
+    });
+
+    test('genre and decade combine', () {
+      expect(ids(LibraryQuery.search(music, 'hip hop 90s')), ['b', 'a']);
+      expect(LibraryQuery.search(music, 'rock 90s'), isEmpty);
+    });
+
+    test('parses years and decades, and ignores other numbers', () {
+      expect(LibraryQuery.parseYearSpan('1999'), const YearSpan.single(1999));
+      expect(LibraryQuery.parseYearSpan('80s'), const YearSpan.decade(1980));
+      expect(LibraryQuery.parseYearSpan('20s'), const YearSpan.decade(2020));
+      expect(LibraryQuery.parseYearSpan('1970s'), const YearSpan.decade(1970));
+      expect(LibraryQuery.parseYearSpan('85s'), isNull);
+      expect(LibraryQuery.parseYearSpan('42'), isNull);
+      expect(LibraryQuery.parseYearSpan('3000'), isNull);
+      expect(LibraryQuery.yearSpanOf('the 90s'), const YearSpan.decade(1990));
+      expect(LibraryQuery.yearSpanOf('rock 1990s'), isNull);
+    });
+
+    test('a genre uses its most common spelling, capitals on a tie', () {
+      final genres = LibraryQuery.genres([
+        makeTrack('x', genre: 'rock'),
+        makeTrack('y', genre: 'Rock'),
+        makeTrack('z', genre: 'jazz'),
+        makeTrack('w', genre: 'jazz'),
+        makeTrack('v', genre: 'Jazz'),
+      ]);
+      expect([for (final g in genres) g.name], ['jazz', 'Rock']);
+    });
+
+    test('genres merge spelling variants and skip untagged songs', () {
+      final genres = LibraryQuery.genres(music);
+      expect(
+        [for (final g in genres) g.name],
+        ['Hip-Hop', 'Rock', 'Synthwave'],
+      );
+      expect(genres.first.tracks.length, 2);
+      expect(LibraryQuery.genreNamed(genres, 'HIP HOP')?.name, 'Hip-Hop');
+      expect(
+        [for (final g in LibraryQuery.searchGenres(genres, 'wave')) g.name],
+        ['Synthwave'],
+      );
+    });
+
+    test('songs in a decade come oldest first, decades newest first', () {
+      expect(ids(LibraryQuery.inYears(music, const YearSpan.decade(1990))), [
+        'a',
+        'b',
+      ]);
+      expect(
+        [for (final d in LibraryQuery.decades(music)) d.label],
+        ['The 2010s', 'The 2000s', 'The 90s'],
+      );
+    });
   });
 }

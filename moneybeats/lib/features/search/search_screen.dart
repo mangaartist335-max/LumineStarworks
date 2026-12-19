@@ -93,7 +93,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Songs, artists or albums',
+                      hintText: 'Songs, artists, albums, genres or years',
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: query.isEmpty
                           ? null
@@ -118,11 +118,46 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 child: EmptyState(
                   icon: Icons.search_off_rounded,
                   title: 'No matches for "$query"',
-                  message:
-                      'Check the spelling, or try an artist or album name.',
+                  message: 'Check the spelling, or try an artist, album, genre or year.',
                 ),
               )
             else ...[
+              if (results.years case final span?) ...[
+                SliverToBoxAdapter(
+                  child: SectionHeader(
+                    title: span.isDecade ? 'Decade' : 'Year',
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: _CollectionRow(
+                    icon: Icons.calendar_month_rounded,
+                    seed: 'years-${span.from}-${span.to}',
+                    title: span.isDecade
+                        ? 'Songs from ${span.label.toLowerCase()}'
+                        : 'Songs from ${span.label}',
+                    subtitle: formatSongCount(results.yearTrackCount),
+                    onTap: () => open(CollectionRef.years(span)),
+                  ),
+                ),
+              ],
+              if (results.genres.isNotEmpty) ...[
+                const SliverToBoxAdapter(child: SectionHeader(title: 'Genres')),
+                SliverList.builder(
+                  itemCount: results.genres.length,
+                  itemBuilder: (context, i) {
+                    final genre = results.genres[i];
+                    return _CollectionRow(
+                      icon: Icons.category_rounded,
+                      seed: 'genre-${genre.name}',
+                      artworkPath: genre.artworkPath,
+                      title: genre.name,
+                      subtitle:
+                          'Genre · ${formatSongCount(genre.tracks.length)}',
+                      onTap: () => open(CollectionRef.genre(genre.name)),
+                    );
+                  },
+                ),
+              ],
               if (results.tracks.isNotEmpty) ...[
                 const SliverToBoxAdapter(child: SectionHeader(title: 'Songs')),
                 SliverList.builder(
@@ -208,6 +243,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     bool hasLibrary,
   ) {
     final shell = ref.read(shellControllerProvider);
+    final genres = ref.watch(genresProvider);
+    final decades = ref.watch(decadesProvider);
     void openLibrary(LibraryFilter filter) {
       ref.read(libraryFilterProvider.notifier).set(filter);
       shell.selectTab(AppTab.library);
@@ -320,9 +357,74 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ]),
         ),
       ),
+      if (genres.isNotEmpty)
+        ..._chipSection(context, 'Genres', [
+          for (final g in genres)
+            (g.name, () => open(CollectionRef.genre(g.name))),
+        ]),
+      if (decades.isNotEmpty)
+        ..._chipSection(context, 'Decades', [
+          for (final d in decades)
+            (d.label, () => open(CollectionRef.years(d))),
+        ]),
       const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
     ];
   }
+
+  List<Widget> _chipSection(
+    BuildContext context,
+    String title,
+    List<(String, VoidCallback)> chips,
+  ) => [
+    SliverToBoxAdapter(child: SectionHeader(title: title)),
+    SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+      sliver: SliverToBoxAdapter(
+        child: Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final (label, onTap) in chips)
+              ActionChip(label: Text(label), onPressed: onTap),
+          ],
+        ),
+      ),
+    ),
+  ];
+}
+
+/// A tappable row for a genre or a year in the search results.
+class _CollectionRow extends StatelessWidget {
+  const _CollectionRow({
+    required this.icon,
+    required this.seed,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.artworkPath,
+  });
+
+  final IconData icon;
+  final String seed;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final String? artworkPath;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+    leading: ArtworkImage(
+      path: artworkPath,
+      seed: seed,
+      size: 48,
+      radius: 6,
+      icon: icon,
+    ),
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+    subtitle: Text(subtitle),
+    onTap: onTap,
+  );
 }
 
 class _SearchFieldHeader extends SliverPersistentHeaderDelegate {

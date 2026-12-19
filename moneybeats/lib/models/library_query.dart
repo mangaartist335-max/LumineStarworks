@@ -60,21 +60,56 @@ abstract final class LibraryQuery {
     return _compareText(a.title, b.title);
   }
 
-  /// Case- and accent-insensitive search over title, artist and album.
-  /// Every word of the query has to match somewhere.
+  /// Splits a search into normalised words. "90's" and "’90s" both become
+  /// "90s", so a decade can be typed either way.
+  static List<String> _terms(String query) => normalize(
+    query.replaceAllMapped(RegExp(r"(\d)['’]s\b"), (m) => '${m[1]}s'),
+  ).split(' ').where((t) => t.isNotEmpty).toList();
+
+  /// Reads a year ("1999") or a decade ("90s", "1990s", "2010s") from one
+  /// search word, or returns null when the word is neither.
+  static YearSpan? parseYearSpan(String term) {
+    final decade = RegExp(r'^(\d{2}|\d{3}0)s$').firstMatch(term);
+    if (decade != null) {
+      final digits = decade[1]!;
+      if (digits.length == 4) return YearSpan.decade(int.parse(digits));
+      final n = int.parse(digits);
+      if (n % 10 != 0) return null;
+      // "30s" to "90s" mean the 1900s; "00s", "10s" and "20s" mean the 2000s.
+      return YearSpan.decade(n >= 30 ? 1900 + n : 2000 + n);
+    }
+    if (RegExp(r'^(1[0-9]|20|21)\d{2}$').hasMatch(term)) {
+      return YearSpan.single(int.parse(term));
+    }
+    return null;
+  }
+
+  /// Case- and accent-insensitive search over title, artist, album, genre and
+  /// year. Every word of the query has to match somewhere, and a decade such
+  /// as "90s" matches every song released in it.
   static List<Track> search(Iterable<Track> tracks, String query) {
-    final terms = normalize(query)
-        .split(' ')
-        .where((t) => t.isNotEmpty)
-        .toList();
+    var terms = _terms(query);
     if (terms.isEmpty) return const [];
+    final decades = {
+      for (final t in terms)
+        if (parseYearSpan(t) case final span? when span.isDecade) t: span,
+    };
+    // "the 90s" reads naturally, so let the "the" go along with a decade.
+    if (decades.isNotEmpty && terms.length > 1) {
+      terms = terms.where((t) => t != 'the').toList();
+    }
     final matches = <({Track track, int score})>[];
     for (final track in tracks) {
       final title = normalize(track.title);
       final haystack =
           '$title ${normalize(track.displayArtist)} '
-          '${normalize(track.displayAlbum)} ${normalize(track.albumArtist ?? '')}';
-      if (!terms.every(haystack.contains)) continue;
+          '${normalize(track.displayAlbum)} ${normalize(track.albumArtist ?? '')} '
+          '${normalize(track.genre ?? '')} ${track.year ?? ''}';
+      final matchesAll = terms.every(
+        (t) =>
+            haystack.contains(t) || (decades[t]?.contains(track.year) ?? false),
+      );
+      if (!matchesAll) continue;
       // Rank: title prefix > title contains > elsewhere.
       final joined = terms.join(' ');
       final score = title.startsWith(joined)
@@ -93,11 +128,87 @@ abstract final class LibraryQuery {
     return [for (final m in matches) m.track];
   }
 
-  static List<Album> searchAlbums(Iterable<Album> albums, String query) {
-    final terms = normalize(query)
-        .split(' ')
-        .where((t) => t.isNotEmpty)
+  /// Groups tracks by genre tag, sorted by genre name. Tags that differ only
+  /// in capitals or accents ("Hip-Hop", "hip hop") count as one genre.
+  static List<Genre> genres(Iterable<Track> tracks) {
+    final groups = groupBy(
+      tracks.where((t) => (t.genre ?? '').trim().isNotEmpty),
+      (Track t) => normalize(t.genre!),
+    );
+    final genres = [
+      for (final entry in groups.entries)
+        if (entry.key.isNotEmpty)
+          Genre(
+            name: _preferredSpelling([
+              for (final t in entry.value) t.genre!.trim(),
+            ]),
+            tracks: sort(entry.value, TrackSort.artist),
+          ),
+    ];
+    genres.sort((a, b) => _compareText(a.name, b.name));
+    return genres;
+  }
+
+  /// The most common way a tag is written, preferring one with capitals
+  /// ("Rock" over "rock") when two are used equally often.
+  static String _preferredSpelling(List<String> spellings) {
+    final counts = <String, int>{};
+    for (final s in spellings) {
+      counts[s] = (counts[s] ?? 0) + 1;
+    }
+    bool hasCapitals(String s) => s != s.toLowerCase();
+    return counts.entries.reduce((best, next) {
+      if (next.value != best.value) {
+        return next.value > best.value ? next : best;
+      }
+      return !hasCapitals(best.key) && hasCapitals(next.key) ? next : best;
+    }).key;
+  }
+
+  /// The genre whose name matches [name], ignoring capitals and accents.
+  static Genre? genreNamed(Iterable<Genre> genres, String name) {
+    final key = normalize(name);
+    return genres.firstWhereOrNull((g) => normalize(g.name) == key);
+  }
+
+  static List<Genre> searchGenres(Iterable<Genre> genres, String query) {
+    final terms = _terms(query);
+    if (terms.isEmpty) return const [];
+    return genres
+        .where((genre) => terms.every(normalize(genre.name).contains))
         .toList();
+  }
+
+  /// Songs released in [span], oldest first.
+  static List<Track> inYears(Iterable<Track> tracks, YearSpan span) {
+    final list = tracks.where((t) => span.contains(t.year)).toList();
+    list.sort((a, b) {
+      final byYear = a.year!.compareTo(b.year!);
+      if (byYear != 0) return byYear;
+      final byArtist = _compareText(a.displayArtist, b.displayArtist);
+      return byArtist != 0 ? byArtist : _compareText(a.title, b.title);
+    });
+    return list;
+  }
+
+  /// The decades the library has songs from, newest first.
+  static List<YearSpan> decades(Iterable<Track> tracks) {
+    final starts = {
+      for (final t in tracks)
+        if (t.year != null) t.year! - t.year! % 10,
+    }.toList()..sort((a, b) => b.compareTo(a));
+    return [for (final start in starts) YearSpan.decade(start)];
+  }
+
+  /// The year or decade a search is asking for, when the whole search is one
+  /// ("1999", "90s", "the 2010s"); otherwise null.
+  static YearSpan? yearSpanOf(String query) {
+    final terms = _terms(query).where((t) => t != 'the').toList();
+    return terms.length == 1 ? parseYearSpan(terms.single) : null;
+  }
+
+  static List<Album> searchAlbums(Iterable<Album> albums, String query) {
+    final terms = _terms(query);
     if (terms.isEmpty) return const [];
     return albums.where((album) {
       final haystack = '${normalize(album.title)} ${normalize(album.artist)}';
@@ -106,10 +217,7 @@ abstract final class LibraryQuery {
   }
 
   static List<Artist> searchArtists(Iterable<Artist> artists, String query) {
-    final terms = normalize(query)
-        .split(' ')
-        .where((t) => t.isNotEmpty)
-        .toList();
+    final terms = _terms(query);
     if (terms.isEmpty) return const [];
     return artists
         .where((artist) => terms.every(normalize(artist.name).contains))

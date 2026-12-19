@@ -72,6 +72,22 @@ final artistsProvider = Provider<List<Artist>>(
   (ref) => LibraryQuery.artists(ref.watch(libraryTracksProvider)),
 );
 
+final genresProvider = Provider<List<Genre>>(
+  (ref) => LibraryQuery.genres(ref.watch(libraryTracksProvider)),
+);
+
+final decadesProvider = Provider<List<YearSpan>>(
+  (ref) => LibraryQuery.decades(ref.watch(libraryTracksProvider)),
+);
+
+final genreByNameProvider = Provider.family<Genre?, String>(
+  (ref, name) => LibraryQuery.genreNamed(ref.watch(genresProvider), name),
+);
+
+final tracksInYearsProvider = Provider.family<List<Track>, YearSpan>(
+  (ref, span) => LibraryQuery.inYears(ref.watch(libraryTracksProvider), span),
+);
+
 final albumByKeyProvider = Provider.family<Album?, String>((ref, key) {
   for (final album in ref.watch(albumsProvider)) {
     if (album.key == key) return album;

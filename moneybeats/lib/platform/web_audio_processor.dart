@@ -286,7 +286,9 @@ class WebAudioProcessor implements PlatformAudioProcessor {
     const pause = Duration(milliseconds: 150);
     final last = _reverbBuiltAt;
     final now = DateTime.now();
-    if (last != null && _reverb.buffer != null && now.difference(last) < pause) {
+    if (last != null &&
+        _reverb.buffer != null &&
+        now.difference(last) < pause) {
       _reverbTimer?.cancel();
       _reverbTimer = Timer(pause, () {
         final latest = _settings;
