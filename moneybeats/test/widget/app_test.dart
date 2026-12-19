@@ -513,4 +513,63 @@ void main() {
     );
     expect(text, contains('Road Trip.m3u'));
   });
+  appTest('an album downloads from its page and from a long press', (
+    tester,
+  ) async {
+    final saver = _FakeSaver();
+    await _pumpApp(
+      tester,
+      size: const Size(760, 900),
+      seed: [
+        makeTrack(
+          'a',
+          title: 'Second',
+          artist: 'Ari',
+          album: 'Blue Hour',
+          trackNumber: 2,
+        ),
+        makeTrack(
+          'b',
+          title: 'First',
+          artist: 'Ari',
+          album: 'Blue Hour',
+          trackNumber: 1,
+        ),
+      ],
+      overrides: [
+        fileSaverProvider.overrideWithValue(saver),
+        playlistDownloaderProvider.overrideWithValue(
+          PlaylistDownloader(
+            readBytes: (path) async => Uint8List.fromList(utf8.encode(path)),
+          ),
+        ),
+      ],
+    );
+    await tester.tap(find.text('Library'));
+    await _settle(tester);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Albums'));
+    await _settle(tester);
+
+    // Long press the cover.
+    await tester.longPress(find.text('Blue Hour'));
+    await _settle(tester);
+    await tester.tap(find.text('Download album'));
+    await _pumpUntil(tester, () => saver.saved.isNotEmpty);
+    await _settle(tester);
+    expect(saver.saved.keys.single, 'Ari - Blue Hour.zip');
+    expect(find.text('Saved "Blue Hour" with 2 songs'), findsOneWidget);
+
+    // The album's own page, in track order.
+    saver.saved.clear();
+    await tester.tap(find.text('Blue Hour'));
+    await _settle(tester, 8);
+    await tester.tap(find.byTooltip('Download "Blue Hour"'));
+    await _pumpUntil(tester, () => saver.saved.isNotEmpty);
+    final text = latin1.decode(saver.saved['Ari - Blue Hour.zip']!);
+    expect(
+      text.indexOf('01 - Ari - First.mp3'),
+      allOf(greaterThan(0), lessThan(text.indexOf('02 - Ari - Second.mp3'))),
+    );
+    expect(text, contains('Ari - Blue Hour.m3u'));
+  });
 }

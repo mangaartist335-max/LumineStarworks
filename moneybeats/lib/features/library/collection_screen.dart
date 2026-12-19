@@ -85,6 +85,7 @@ class _CollectionData {
     this.numbered = false,
     this.emptyMessage = 'No songs here yet.',
     this.missing = false,
+    this.downloadName,
   });
 
   final String kind;
@@ -98,6 +99,9 @@ class _CollectionData {
   final bool numbered;
   final String emptyMessage;
   final bool missing;
+
+  /// Name of the downloaded ZIP, when it differs from [title].
+  final String? downloadName;
 
   String get sourceLabel => '$kind · $title';
 }
@@ -159,6 +163,7 @@ _CollectionData _resolve(WidgetRef ref, CollectionRef collection) {
         icon: Icons.album_rounded,
         artworkPath: album.artworkPath,
         numbered: true,
+        downloadName: albumDownloadName(album),
       );
     case ArtistRef(:final name):
       final artist = ref.watch(artistByNameProvider(name));
@@ -353,8 +358,14 @@ class CollectionScreen extends ConsumerWidget {
         children: [
           if (data.playlistId != null)
             _PlaylistMenu(playlistId: data.playlistId!, name: data.title),
-          if (data.playlistId != null || collection is LikedSongsRef)
-            PlaylistDownloadButton(name: data.title, tracks: data.tracks),
+          if (data.playlistId != null ||
+              collection is LikedSongsRef ||
+              collection is AlbumRef)
+            PlaylistDownloadButton(
+              name: data.title,
+              tracks: data.tracks,
+              fileName: data.downloadName,
+            ),
           IconButton(
             tooltip: 'Add all to queue',
             onPressed: data.tracks.isEmpty

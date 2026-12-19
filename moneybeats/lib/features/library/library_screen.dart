@@ -295,6 +295,7 @@ class _AlbumsView extends ConsumerWidget {
             ref,
             CollectionRef.album(album.key),
           ),
+          onLongPress: () => showAlbumActions(context, ref, album),
         );
       },
     );

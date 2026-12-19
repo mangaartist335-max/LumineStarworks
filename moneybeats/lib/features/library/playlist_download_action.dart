@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:moneybeats/core/providers.dart';
 import 'package:moneybeats/core/theme/app_colors.dart';
+import 'package:moneybeats/models/collections.dart';
 import 'package:moneybeats/models/track.dart';
 import 'package:moneybeats/services/playlist_download.dart';
 
@@ -11,11 +12,15 @@ class PlaylistDownloadButton extends ConsumerWidget {
     super.key,
     required this.name,
     required this.tracks,
+    this.fileName,
     this.color = AppColors.textSecondary,
   });
 
   final String name;
   final List<Track> tracks;
+
+  /// The ZIP's name, when it should differ from [name] (albums add the artist).
+  final String? fileName;
   final Color color;
 
   @override
@@ -23,7 +28,13 @@ class PlaylistDownloadButton extends ConsumerWidget {
     tooltip: 'Download "$name"',
     onPressed: tracks.isEmpty
         ? null
-        : () => downloadPlaylist(context, ref, name: name, tracks: tracks),
+        : () => downloadPlaylist(
+            context,
+            ref,
+            name: name,
+            tracks: tracks,
+            fileName: fileName,
+          ),
     icon: Icon(Icons.download_rounded, color: tracks.isEmpty ? null : color),
   );
 }
@@ -34,6 +45,7 @@ Future<void> downloadPlaylist(
   WidgetRef ref, {
   required String name,
   required List<Track> tracks,
+  String? fileName,
 }) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final progress = ValueNotifier<int>(0);
@@ -69,14 +81,14 @@ Future<void> downloadPlaylist(
   String message;
   try {
     final bytes = await downloader.buildZip(
-      name,
+      fileName ?? name,
       songs,
       onProgress: (done, _) => progress.value = done,
     );
     if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
     await dialog;
     final saved = await saver.save(
-      fileName: PlaylistDownloader.zipName(name),
+      fileName: PlaylistDownloader.zipName(fileName ?? name),
       bytes: bytes,
       mimeType: 'application/zip',
     );
@@ -91,11 +103,63 @@ Future<void> downloadPlaylist(
     debugPrint('Playlist download failed: $e');
     if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
     await dialog;
-    message = "Couldn't save the playlist. Try again.";
+    message = "Couldn't save the download. Try again.";
   } finally {
     progress.dispose();
   }
   if (message.isNotEmpty) {
     messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// "Artist - Album", the usual way album downloads are named.
+String albumDownloadName(Album album) {
+  final artist = album.artist.trim();
+  return artist.isEmpty ? album.title : '$artist - ${album.title}';
+}
+
+/// Long-press menu for an album cover, with a download option.
+Future<void> showAlbumActions(
+  BuildContext context,
+  WidgetRef ref,
+  Album album,
+) async {
+  final download = await showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            title: Text(
+              album.title,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(album.artist),
+          ),
+          ListTile(
+            leading: const Icon(Icons.download_rounded),
+            title: const Text('Download album'),
+            subtitle: Text(
+              album.tracks.length == 1
+                  ? '1 song as a ZIP'
+                  : '${album.tracks.length} songs as a ZIP',
+            ),
+            onTap: () => Navigator.of(context).pop(true),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+  if (download == true && context.mounted) {
+    await downloadPlaylist(
+      context,
+      ref,
+      name: album.title,
+      tracks: album.tracks,
+      fileName: albumDownloadName(album),
+    );
   }
 }
