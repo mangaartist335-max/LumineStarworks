@@ -41,6 +41,30 @@ function contentSecurityPolicy({ allowEval }: { allowEval: boolean }): string {
   ].join("; ");
 }
 
+// MoneyBeats' policy: the same rules, plus what a Flutter web app needs.
+function moneyBeatsSecurityPolicy(): string {
+  const supabase = ["https://*.supabase.co", "wss://*.supabase.co"];
+  // Free music: searching the Internet Archive, downloading songs from its
+  // file servers, and showing album covers.
+  const archive = ["https://archive.org", "https://*.archive.org"];
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${vercelPreview.join(" ")}`.trim(),
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${archive.join(" ")}`,
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "media-src 'self' data: blob:",
+    `connect-src 'self' data: blob: https://fonts.gstatic.com ${archive.join(" ")} ${supabase.join(" ")} ${vercelPreview.join(" ")}`.trim(),
+    `frame-src 'self' ${vercelPreview.join(" ")}`.trim(),
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
 const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy({ allowEval: false }) },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -73,6 +97,26 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
         ],
       },
+      {
+        // MoneyBeats (the Flutter web app in public/moneybeats) needs a little
+        // more than the rest of the site: WebAssembly for its graphics engine
+        // and its on-device database, blob: URLs for the songs people import,
+        // Google's font server for characters its bundled fonts lack, and
+        // the Internet Archive for free music.
+        // Nothing else changes, and people's music never leaves the browser.
+        source: "/moneybeats/:path*",
+        headers: [{ key: "Content-Security-Policy", value: moneyBeatsSecurityPolicy() }],
+      },
+      {
+        source: "/moneybeats",
+        headers: [{ key: "Content-Security-Policy", value: moneyBeatsSecurityPolicy() }],
+      },
+    ];
+  },
+  rewrites() {
+    return [
+      // MoneyBeats (the Flutter web app in public/moneybeats) opens at /moneybeats.
+      { source: "/moneybeats", destination: "/moneybeats/index.html" },
     ];
   },
 };

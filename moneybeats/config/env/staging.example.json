@@ -1,0 +1,6 @@
+{
+  "MONEYBEATS_ENV": "staging",
+  "SUPABASE_URL": "https://<staging-project-ref>.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "<staging publishable key: sb_publishable_...>",
+  "MONEYBEATS_AUTH_REDIRECT_URL": ""
+}

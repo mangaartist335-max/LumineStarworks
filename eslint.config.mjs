@@ -18,6 +18,11 @@ const eslintConfig = defineConfig([
     "connected/**",
     "plantpal/**",
     "apps/**",
+    // MoneyBeats is a Flutter app; its Supabase Edge Functions are Deno code
+    // with their own config (moneybeats/supabase/functions/deno.json).
+    "moneybeats/**",
+    // MoneyBeats' compiled web build (tool/publish_web.sh), not source code.
+    "public/moneybeats/**",
   ]),
   {
     // Node test scripts (CommonJS) run outside the Next.js app.

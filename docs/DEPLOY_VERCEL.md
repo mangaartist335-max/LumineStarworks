@@ -80,3 +80,14 @@ vercel --prod               # rebuild YAL with it
 ```
 
 Run each `vercel` command from inside its folder, so each project picks up its own `vercel.json`.
+
+## MoneyBeats (no setup needed)
+
+MoneyBeats, the Flutter music player in `moneybeats/`, doesn't need a project of its own. Its web build lives in `public/moneybeats`, so the existing project at the repository root serves it at **`/moneybeats`** on every deployment, previews included.
+
+- **Updating it:** after changing the app, run `cd moneybeats && ./tool/publish_web.sh`, then commit `public/moneybeats` and push.
+- **How the website hands it over:**
+  - `next.config.ts` rewrites `/moneybeats` to `/moneybeats/index.html`.
+  - `proxy.ts` skips `moneybeats`, so the website's sign-in check doesn't run for its files.
+- **Where the music goes:** visitors' MP3s stay in their own browser (IndexedDB). Nothing is uploaded to Vercel.
+
