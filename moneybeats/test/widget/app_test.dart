@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -15,9 +16,23 @@ import 'package:moneybeats/features/player/now_playing_screen.dart';
 import 'package:moneybeats/main.dart';
 import 'package:moneybeats/models/track.dart';
 import 'package:moneybeats/services/free_music/internet_archive.dart';
+import 'package:moneybeats/services/playlist_download.dart';
 
 import '../helpers/fakes.dart';
 import '../helpers/test_env.dart';
+
+class _FakeSaver implements FileSaver {
+  final saved = <String, Uint8List>{};
+  @override
+  Future<bool> save({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+  }) async {
+    saved[fileName] = bytes;
+    return true;
+  }
+}
 
 class _Harness {
   _Harness(this.env, this.audio, this.picker);
@@ -447,5 +462,55 @@ void main() {
     expect(find.text('Pick a song to start listening'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('Playlists'), findsOneWidget);
+  });
+  appTest('a playlist downloads as one ZIP', (tester) async {
+    final saver = _FakeSaver();
+    final h = await _pumpApp(
+      tester,
+      size: const Size(760, 900),
+      seed: [
+        makeTrack('a', title: 'Alpha Song', artist: 'Ari'),
+        makeTrack('b', title: 'Beta Song', artist: 'Bo'),
+      ],
+      overrides: [
+        fileSaverProvider.overrideWithValue(saver),
+        playlistDownloaderProvider.overrideWithValue(
+          PlaylistDownloader(
+            readBytes: (path) async => Uint8List.fromList(utf8.encode(path)),
+          ),
+        ),
+      ],
+    );
+    await tester.runAsync(
+      () => h.env.playlists.create('Road Trip', trackIds: ['b', 'a']),
+    );
+    await tester.tap(find.text('Library'));
+    await _settle(tester);
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Playlists'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Playlists'));
+    await _settle(tester);
+
+    // Straight from the playlist list.
+    expect(find.byTooltip('Download "Liked songs"'), findsOneWidget);
+    await tester.tap(find.byTooltip('Download "Road Trip"'));
+    await _pumpUntil(tester, () => saver.saved.isNotEmpty);
+    await _settle(tester);
+    expect(saver.saved.keys.single, 'Road Trip.zip');
+    expect(find.text('Saved "Road Trip" with 2 songs'), findsOneWidget);
+
+    // And from the playlist's own page.
+    saver.saved.clear();
+    await tester.tap(find.text('Road Trip'));
+    await _settle(tester, 8);
+    await tester.tap(find.byTooltip('Download "Road Trip"').last);
+    await _pumpUntil(tester, () => saver.saved.isNotEmpty);
+    final zip = saver.saved['Road Trip.zip']!;
+    final text = latin1.decode(zip);
+    expect(text.indexOf('01 - Bo - Beta Song.mp3'), greaterThan(0));
+    expect(
+      text.indexOf('01 - Bo - Beta Song.mp3'),
+      lessThan(text.indexOf('02 - Ari - Alpha Song.mp3')),
+    );
+    expect(text, contains('Road Trip.m3u'));
   });
 }

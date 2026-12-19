@@ -6,6 +6,7 @@ import 'package:moneybeats/core/theme/app_colors.dart';
 import 'package:moneybeats/core/utilities/formatters.dart';
 import 'package:moneybeats/features/library/library_providers.dart';
 import 'package:moneybeats/features/library/playlist_dialogs.dart';
+import 'package:moneybeats/features/library/playlist_download_action.dart';
 import 'package:moneybeats/features/library/playlist_providers.dart';
 import 'package:moneybeats/features/player/playback_providers.dart';
 import 'package:moneybeats/models/collections.dart';
@@ -352,6 +353,8 @@ class CollectionScreen extends ConsumerWidget {
         children: [
           if (data.playlistId != null)
             _PlaylistMenu(playlistId: data.playlistId!, name: data.title),
+          if (data.playlistId != null || collection is LikedSongsRef)
+            PlaylistDownloadButton(name: data.title, tracks: data.tracks),
           IconButton(
             tooltip: 'Add all to queue',
             onPressed: data.tracks.isEmpty

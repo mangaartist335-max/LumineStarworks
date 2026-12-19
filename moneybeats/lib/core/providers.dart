@@ -11,6 +11,7 @@ import 'package:moneybeats/repositories/listening_session_repository.dart';
 import 'package:moneybeats/repositories/playlist_repository.dart';
 import 'package:moneybeats/repositories/settings_repository.dart';
 import 'package:moneybeats/repositories/track_repository.dart';
+import 'package:moneybeats/services/playlist_download.dart';
 import 'package:moneybeats/services/audio_effects_service.dart';
 import 'package:moneybeats/services/audio_service.dart';
 import 'package:moneybeats/services/cloud/account_scope.dart';
@@ -48,6 +49,16 @@ final audioPlayerServiceProvider = Provider<AudioPlayerService>(
 final audioFilePickerProvider = Provider<AudioFilePicker>(
   (ref) => const PlatformAudioFilePicker(),
 );
+
+/// Saves files the listener downloads, such as a playlist ZIP.
+final fileSaverProvider = Provider<FileSaver>(
+  (ref) => const PlatformFileSaver(),
+);
+
+final playlistDownloaderProvider = Provider<PlaylistDownloader>((ref) {
+  final storage = ref.watch(storageServiceProvider);
+  return PlaylistDownloader(readBytes: storage.files.readBytes);
+});
 
 // Repositories and services.
 

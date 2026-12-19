@@ -9,6 +9,7 @@ import 'package:moneybeats/features/library/collection_screen.dart';
 import 'package:moneybeats/features/library/import_actions.dart';
 import 'package:moneybeats/features/library/library_providers.dart';
 import 'package:moneybeats/features/library/playlist_dialogs.dart';
+import 'package:moneybeats/features/library/playlist_download_action.dart';
 import 'package:moneybeats/features/library/playlist_providers.dart';
 import 'package:moneybeats/models/library_query.dart';
 import 'package:moneybeats/widgets/artwork.dart';
@@ -353,6 +354,7 @@ class _PlaylistsView extends ConsumerWidget {
       required String title,
       required String subtitle,
       required VoidCallback onTap,
+      Widget? trailing,
     }) => ListTile(
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.gutter,
@@ -361,6 +363,7 @@ class _PlaylistsView extends ConsumerWidget {
       leading: leading,
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text(subtitle),
+      trailing: trailing,
       onTap: onTap,
     );
 
@@ -381,6 +384,10 @@ class _PlaylistsView extends ConsumerWidget {
           ),
           title: 'Liked songs',
           subtitle: 'Playlist · ${formatSongCount(favorites.length)}',
+          trailing: PlaylistDownloadButton(
+            name: 'Liked songs',
+            tracks: favorites,
+          ),
           onTap: () => AppNav.openCollection(
             context,
             ref,
@@ -424,6 +431,10 @@ class _PlaylistsView extends ConsumerWidget {
             ),
             title: playlist.name,
             subtitle: 'Playlist · ${formatSongCount(playlist.length)}',
+            trailing: PlaylistDownloadButton(
+              name: playlist.name,
+              tracks: [for (final id in playlist.trackIds) ?tracksById[id]],
+            ),
             onTap: () => AppNav.openCollection(
               context,
               ref,
