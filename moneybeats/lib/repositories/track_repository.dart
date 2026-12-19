@@ -71,6 +71,17 @@ class TrackRepository {
     _database.notify(DataChange.tracks);
   }
 
+  /// Points a track at a cover picture saved in app storage.
+  Future<void> setArtwork(String id, String artworkPath) async {
+    await _db.update(
+      'tracks',
+      {'artwork_file_name': _storage.relativeName(artworkPath)},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    _database.notify(DataChange.tracks);
+  }
+
   /// Stores the exact duration reported by the audio engine, which can be
   /// more accurate than the tag estimate for variable-bitrate files.
   Future<void> updateDuration(String id, Duration duration) async {

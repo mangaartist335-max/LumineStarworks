@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:moneybeats/core/constants/app_constants.dart';
 import 'package:moneybeats/core/utilities/platform_capabilities.dart';
 import 'package:moneybeats/models/track.dart';
@@ -142,6 +143,47 @@ class ExtractedMetadata {
       return 'png';
     }
     return 'jpg';
+  }
+}
+
+/// A cover picture for a song: its bytes and image type.
+@immutable
+class ImportArtwork {
+  ImportArtwork(this.bytes, {String? mimeType})
+    : mimeType = _mimeFor(bytes, mimeType);
+
+  final Uint8List bytes;
+  final String mimeType;
+
+  /// File extension (without the dot) that matches the picture's format.
+  String get extension => switch (mimeType) {
+    'image/png' => 'png',
+    'image/gif' => 'gif',
+    'image/webp' => 'webp',
+    _ => 'jpg',
+  };
+
+  static String? _sniff(Uint8List b) {
+    if (b.length < 12) return null;
+    if (b[0] == 0xFF && b[1] == 0xD8) return 'image/jpeg';
+    if (b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) {
+      return 'image/png';
+    }
+    if (b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46) return 'image/gif';
+    if (b[0] == 0x52 && b[1] == 0x49 && b[8] == 0x57 && b[9] == 0x45) {
+      return 'image/webp';
+    }
+    return null;
+  }
+
+  static String _mimeFor(Uint8List bytes, String? declared) {
+    final sniffed = _sniff(bytes);
+    if (sniffed != null) return sniffed;
+    final mime = declared?.toLowerCase() ?? '';
+    if (mime.contains('png')) return 'image/png';
+    if (mime.contains('gif')) return 'image/gif';
+    if (mime.contains('webp')) return 'image/webp';
+    return 'image/jpeg';
   }
 }
 
@@ -363,7 +405,13 @@ class MusicImportService {
   }
 
   /// Imports a single file. Returns `null` when it is already in the library.
-  Future<Track?> importOne(ImportSource source) async {
+  ///
+  /// [fallbackArtwork] is used when the file has no cover of its own, such as
+  /// a downloaded song whose album cover comes separately.
+  Future<Track?> importOne(
+    ImportSource source, {
+    ImportArtwork? fallbackArtwork,
+  }) async {
     final extension = p
         .extension(source.name)
         .replaceFirst('.', '')
@@ -402,15 +450,12 @@ class MusicImportService {
               originalFileName: source.name,
             );
 
-      final art = meta.artworkBytes;
-      if (art != null && art.isNotEmpty) {
-        artworkPath = _storage.artworkPath('$id.${meta.artworkExtension}');
-        await files.writeBytes(
-          artworkPath,
-          art,
-          mimeType:
-              'image/${meta.artworkExtension == 'jpg' ? 'jpeg' : meta.artworkExtension}',
-        );
+      final embedded = meta.artworkBytes;
+      final art = embedded != null && embedded.isNotEmpty
+          ? ImportArtwork(embedded, mimeType: meta.artworkMimeType)
+          : fallbackArtwork;
+      if (art != null && art.bytes.isNotEmpty) {
+        artworkPath = await _writeArtwork(id, art);
       }
 
       final track = Track(
@@ -438,6 +483,32 @@ class MusicImportService {
       await _storage.deleteQuietly(artworkPath);
       rethrow;
     }
+  }
+
+  /// Gives a song that has no cover [artwork]. Returns whether it was added;
+  /// songs that already have a cover keep theirs.
+  Future<bool> addArtworkIfMissing(
+    String trackId,
+    ImportArtwork artwork,
+  ) async {
+    if (artwork.bytes.isEmpty) return false;
+    final track = await _tracks.getById(trackId);
+    if (track == null || track.hasArtwork) return false;
+    String? path;
+    try {
+      path = await _writeArtwork(trackId, artwork);
+      await _tracks.setArtwork(trackId, path);
+      return true;
+    } catch (_) {
+      await _storage.deleteQuietly(path);
+      rethrow;
+    }
+  }
+
+  Future<String> _writeArtwork(String trackId, ImportArtwork art) async {
+    final path = _storage.artworkPath('$trackId.${art.extension}');
+    await _storage.files.writeBytes(path, art.bytes, mimeType: art.mimeType);
+    return path;
   }
 
   Future<({String hash, int size})> _copyAndHash(

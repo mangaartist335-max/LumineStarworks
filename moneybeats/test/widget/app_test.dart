@@ -289,6 +289,11 @@ void main() {
     tester,
   ) async {
     final mp3 = File(fixturePath('tagged_with_art.mp3')).readAsBytesSync();
+    // A song with no cover of its own, and the album's cover picture.
+    final plain = File(fixturePath('tone_440.mp3')).readAsBytesSync();
+    final cover = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    );
     final asked = <String>[];
     final archive = InternetArchiveClient(
       httpClient: MockClient((req) async {
@@ -330,12 +335,35 @@ void main() {
                   'track': '1',
                   'length': '0:05',
                 },
+                {
+                  'name': '02 Tone 440.mp3',
+                  'format': 'VBR MP3',
+                  'source': 'original',
+                  'title': 'Tone 440',
+                  'track': '2',
+                },
+                {
+                  'name': '02 Tone 440.png',
+                  'format': 'PNG',
+                  'source': 'derivative',
+                },
+                {
+                  'name': 'Night Album cover.png',
+                  'format': 'PNG',
+                  'source': 'original',
+                  'size': '${cover.length}',
+                },
               ],
             }),
             200,
           );
         }
         if (req.url.host == 'ia1.us.archive.org') {
+          final file = req.url.pathSegments.last;
+          if (file == 'Night Album cover.png') {
+            return http.Response.bytes(cover, 200);
+          }
+          if (file == '02 Tone 440.mp3') return http.Response.bytes(plain, 200);
           return http.Response.bytes(mp3, 200);
         }
         return http.Response('not found', 404);
@@ -383,11 +411,31 @@ void main() {
         'ia1.us.archive.org/1/items/night_album/01%20Midnight%20Drive.mp3',
       ),
     );
-    final library = h.container.read(libraryTracksProvider);
+    expect(
+      asked,
+      contains(
+        'ia1.us.archive.org/1/items/night_album/Night%20Album%20cover.png',
+      ),
+    );
+    var library = h.container.read(libraryTracksProvider);
     expect(library.map((t) => t.title), ['Midnight Drive']);
     expect(library.single.genre, 'Synthwave');
+    // A song with its own cover keeps it.
+    expect(library.single.artworkPath, endsWith('.jpg'));
     // Now it's in the library, it can go straight into a playlist.
     expect(find.byTooltip('Add to playlist'), findsOneWidget);
+
+    // A song without a cover gets the album's.
+    await tester.tap(find.byTooltip('Download Tone 440'));
+    await _pumpUntil(
+      tester,
+      () => find.text('Added "Tone 440" to your library').evaluate().isNotEmpty,
+    );
+    await _settle(tester);
+    library = h.container.read(libraryTracksProvider);
+    final tone = library.singleWhere((t) => t.title == 'Tone 440');
+    expect(tone.artworkPath, endsWith('.png'));
+    expect(File(tone.artworkPath!).readAsBytesSync(), cover);
     expect(find.text('All in your library'), findsOneWidget);
   });
 

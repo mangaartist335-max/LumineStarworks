@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,42 @@ void main() {
     );
     return track!.id;
   }
+
+  group('album covers', () {
+    final png = ImportArtwork(
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      ),
+    );
+
+    test('a song without a cover gets the one supplied with it', () async {
+      final track = await env.importer.importOne(
+        FileImportSource(File(fixturePath('tone_440.mp3'))),
+        fallbackArtwork: png,
+      );
+      expect(track!.artworkPath, endsWith('.png'));
+      final stored = await env.tracks.getById(track.id);
+      expect(File(stored!.artworkPath!).readAsBytesSync(), png.bytes);
+    });
+
+    test("a song's own cover wins over the supplied one", () async {
+      final track = await env.importer.importOne(
+        FileImportSource(File(fixturePath('tagged_with_art.mp3'))),
+        fallbackArtwork: png,
+      );
+      expect(track!.artworkPath, endsWith('.jpg'));
+    });
+
+    test('songs already in the library can be given a cover once', () async {
+      final id = await importFixture('tone_440.mp3');
+      expect((await env.tracks.getById(id))!.hasArtwork, isFalse);
+      expect(await env.importer.addArtworkIfMissing(id, png), isTrue);
+      final stored = await env.tracks.getById(id);
+      expect(File(stored!.artworkPath!).readAsBytesSync(), png.bytes);
+      // A song that has a cover keeps it.
+      expect(await env.importer.addArtworkIfMissing(id, png), isFalse);
+    });
+  });
 
   group('TrackRepository', () {
     test('favorites, plays and durations are saved', () async {

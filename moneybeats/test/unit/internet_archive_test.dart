@@ -261,4 +261,109 @@ void main() {
       );
     });
   });
+
+  group('cover', () {
+    test("picks the uploader's cover, not waveforms or thumbnails", () {
+      expect(
+        InternetArchiveClient.pickCover([
+          {
+            'name': '__ia_thumb.jpg',
+            'format': 'Item Tile',
+            'source': 'original',
+          },
+          {'name': '01 Song.png', 'format': 'PNG', 'source': 'derivative'},
+          {'name': '01 Song_spectrogram.png', 'format': 'Spectrogram'},
+          {
+            'name': 'big_photo.jpg',
+            'format': 'JPEG',
+            'source': 'original',
+            'size': '900000',
+          },
+          {
+            'name': 'Front Cover.jpg',
+            'format': 'JPEG',
+            'source': 'original',
+            'size': '200000',
+          },
+          {
+            'name': 'Front Cover_thumb.jpg',
+            'format': 'JPEG Thumb',
+            'source': 'derivative',
+          },
+        ]),
+        'Front Cover.jpg',
+      );
+      // Without a named cover, the biggest picture wins.
+      expect(
+        InternetArchiveClient.pickCover([
+          {
+            'name': 'a.jpg',
+            'format': 'JPEG',
+            'source': 'original',
+            'size': '100',
+          },
+          {
+            'name': 'b.png',
+            'format': 'PNG',
+            'source': 'original',
+            'size': '500',
+          },
+        ]),
+        'b.png',
+      );
+      // archive.org's tile is the fallback, and some albums have nothing.
+      expect(
+        InternetArchiveClient.pickCover([
+          {
+            'name': '__ia_thumb.jpg',
+            'format': 'Item Tile',
+            'source': 'original',
+          },
+        ]),
+        '__ia_thumb.jpg',
+      );
+      expect(InternetArchiveClient.pickCover([]), isNull);
+    });
+
+    test(
+      'downloads the cover, and shrugs off anything that is not a picture',
+      () async {
+        const album = FreeMusicAlbum(
+          identifier: 'night_album',
+          title: 'Night Album',
+          licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        );
+        const details = FreeMusicAlbumDetails(
+          album: album,
+          tracks: [],
+          server: 'ia1.us.archive.org',
+          dir: '/1/items/night_album',
+          coverFile: 'cover.jpg',
+        );
+        final jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
+        final asked = <String>[];
+        var client = InternetArchiveClient(
+          httpClient: MockClient((req) async {
+            asked.add(req.url.toString());
+            return http.Response.bytes(jpeg, 200);
+          }),
+        );
+        expect(await client.downloadCover(details), jpeg);
+        expect(asked, [
+          'https://ia1.us.archive.org/1/items/night_album/cover.jpg',
+        ]);
+
+        client = InternetArchiveClient(
+          httpClient: MockClient((_) async => http.Response('<html>', 200)),
+        );
+        expect(await client.downloadCover(details), isNull);
+        expect(
+          await client.downloadCover(
+            const FreeMusicAlbumDetails(album: album, tracks: []),
+          ),
+          isNull,
+        );
+      },
+    );
+  });
 }

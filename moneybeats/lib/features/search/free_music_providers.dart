@@ -68,6 +68,16 @@ class FreeMusicDownloads extends Notifier<Map<String, FreeMusicDownload>> {
 
   FreeMusicDownload? statusOf(FreeMusicTrack track) => state[track.key];
 
+  /// Album covers, fetched once per album and shared by its songs.
+  final _covers = <String, Future<ImportArtwork?>>{};
+
+  Future<ImportArtwork?> _coverFor(FreeMusicAlbumDetails details) =>
+      _covers[details.album.identifier] ??= ref
+          .read(internetArchiveClientProvider)
+          .downloadCover(details)
+          .then((bytes) => bytes == null ? null : ImportArtwork(bytes))
+          .catchError((Object _) => null);
+
   void _set(String key, FreeMusicDownload status) {
     if (ref.mounted) state = {...state, key: status};
   }
@@ -84,12 +94,16 @@ class FreeMusicDownloads extends Notifier<Map<String, FreeMusicDownload>> {
     _set(track.key, const FreeMusicDownloading());
     FreeMusicDownload result;
     try {
+      final cover = _coverFor(details);
       final bytes = await ref
           .read(internetArchiveClientProvider)
           .download(track, server: details.server, dir: details.dir);
-      final imported = await ref
-          .read(musicImportServiceProvider)
-          .importOne(BytesImportSource(track.importName, bytes));
+      final importer = ref.read(musicImportServiceProvider);
+      final artwork = await cover;
+      final imported = await importer.importOne(
+        BytesImportSource(track.importName, bytes),
+        fallbackArtwork: artwork,
+      );
       if (imported != null) {
         result = FreeMusicInLibrary(imported.id);
       } else {
@@ -100,6 +114,10 @@ class FreeMusicDownloads extends Notifier<Map<String, FreeMusicDownload>> {
         result = existing == null
             ? const FreeMusicFailed("Couldn't add that song. Try again.")
             : FreeMusicInLibrary(existing.id, alreadyHad: true);
+        // Songs added before covers were saved get the album's cover now.
+        if (existing != null && artwork != null) {
+          await importer.addArtworkIfMissing(existing.id, artwork);
+        }
       }
     } on FreeMusicException catch (e) {
       result = FreeMusicFailed(e.message);

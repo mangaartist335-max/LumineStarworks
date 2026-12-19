@@ -112,10 +112,14 @@ class FreeMusicAlbumDetails {
     required this.tracks,
     this.server,
     this.dir,
+    this.coverFile,
   });
 
   final FreeMusicAlbum album;
   final List<FreeMusicTrack> tracks;
+
+  /// The album's cover picture inside the item, when it has one.
+  final String? coverFile;
 
   /// The archive.org file server holding the item, and its folder there.
   final String? server;
@@ -140,6 +144,9 @@ class InternetArchiveClient {
 
   /// Songs bigger than this are skipped, to keep downloads reasonable.
   static const maxTrackBytes = 60 * 1024 * 1024;
+
+  /// Covers bigger than this are skipped.
+  static const maxCoverBytes = 8 * 1024 * 1024;
 
   /// Collections that hold music. Spoken-word collections are left out.
   static const _musicCollections =
@@ -238,7 +245,46 @@ class InternetArchiveClient {
       tracks: tracks,
       server: workable == null || workable.contains(server) ? server : null,
       dir: json['dir'] as String?,
+      coverFile: pickCover(files),
     );
+  }
+
+  /// Picks the album's cover: a picture the uploader added, preferring one
+  /// named like a cover, then the biggest. archive.org's own tile picture is
+  /// the fallback. Waveforms, spectrograms and thumbnails are left out.
+  static String? pickCover(Iterable<Map<String, Object?>> files) {
+    String? best;
+    var bestScore = -1;
+    String? tile;
+    for (final file in files) {
+      final name = file['name'] as String?;
+      if (name == null) continue;
+      final lower = name.toLowerCase();
+      if (!RegExp(r'\.(jpe?g|png|gif)$').hasMatch(lower)) continue;
+      final format = (file['format'] as String? ?? '').toLowerCase();
+      if (format == 'item tile') {
+        tile ??= name;
+        continue;
+      }
+      if (file['source'] != 'original') continue;
+      if (format.contains('spectrogram') ||
+          format.contains('thumb') ||
+          lower.contains('spectrogram') ||
+          lower.contains('waveform')) {
+        continue;
+      }
+      final size = int.tryParse('${file['size'] ?? ''}') ?? 0;
+      if (size > maxCoverBytes) continue;
+      final base = lower.split('/').last;
+      final named = RegExp(r'cover|front|folder|album|artwork').hasMatch(base);
+      // Named covers win; among the rest the biggest picture wins.
+      final score = (named ? maxCoverBytes + 1 : 0) + size;
+      if (score > bestScore) {
+        bestScore = score;
+        best = name;
+      }
+    }
+    return best ?? tile;
   }
 
   /// Picks one MP3 per recording (archive.org often keeps several encodings
@@ -306,8 +352,16 @@ class InternetArchiveClient {
     FreeMusicTrack track, {
     String? server,
     String? dir,
+  }) => fileUrls(track.albumId, track.fileName, server: server, dir: dir);
+
+  /// Where any file in an item can be downloaded from, best first.
+  static List<Uri> fileUrls(
+    String identifier,
+    String fileName, {
+    String? server,
+    String? dir,
   }) {
-    final segments = track.fileName.split('/');
+    final segments = fileName.split('/');
     return [
       if (server != null && dir != null)
         Uri(
@@ -321,7 +375,7 @@ class InternetArchiveClient {
       Uri(
         scheme: 'https',
         host: 'archive.org',
-        pathSegments: ['download', track.albumId, ...segments],
+        pathSegments: ['download', identifier, ...segments],
       ),
     ];
   }
@@ -354,6 +408,40 @@ class InternetArchiveClient {
       "Couldn't download that song. Check your connection and try again.",
     );
   }
+
+  /// Downloads the album's cover picture. Returns `null` when there isn't
+  /// one or it can't be fetched: songs are still added without it.
+  Future<Uint8List?> downloadCover(FreeMusicAlbumDetails details) async {
+    final file = details.coverFile;
+    if (file == null) return null;
+    final urls = fileUrls(
+      details.album.identifier,
+      file,
+      server: details.server,
+      dir: details.dir,
+    );
+    for (final url in urls) {
+      try {
+        final res = await _http.get(url).timeout(const Duration(seconds: 45));
+        final bytes = res.bodyBytes;
+        if (res.statusCode == 200 &&
+            bytes.isNotEmpty &&
+            bytes.length <= maxCoverBytes &&
+            _looksLikeImage(bytes)) {
+          return bytes;
+        }
+      } catch (e) {
+        debugPrint('Free music cover download failed: $e');
+      }
+    }
+    return null;
+  }
+
+  static bool _looksLikeImage(Uint8List b) =>
+      b.length > 4 &&
+      ((b[0] == 0xFF && b[1] == 0xD8) ||
+          (b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) ||
+          (b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46));
 
   Future<Map<String, Object?>> _getJson(Uri uri) async {
     final http.Response res;
