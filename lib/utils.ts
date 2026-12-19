@@ -17,6 +17,8 @@ export function formatRelativeTime(iso: string): string {
     ["minute", 60],
     ["second", 1],
   ];
+  // Under a minute is "just now": second-by-second counts go stale at once.
+  if (Math.abs(seconds) < 60) return "just now";
   const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   for (const [unit, secondsInUnit] of divisions) {
     if (Math.abs(seconds) >= secondsInUnit || unit === "second") {

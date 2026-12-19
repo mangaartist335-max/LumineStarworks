@@ -3,7 +3,7 @@ import { Logo } from "@/components/Logo";
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-full flex-1 flex-col items-center justify-center bg-radial-glow px-6 py-24 text-center">
+    <main id="main" className="flex min-h-full flex-1 flex-col items-center justify-center bg-radial-glow px-6 py-24 text-center">
       <Logo className="mb-10" wordmarkClassName="text-base" />
       <p className="text-sm font-medium text-accent">404</p>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">
@@ -15,6 +15,6 @@ export default function NotFound() {
       <ButtonLink href="/dashboard" className="mt-8">
         Back to dashboard
       </ButtonLink>
-    </div>
+    </main>
   );
 }

@@ -1,7 +1,9 @@
 import { NextResponse, after } from "next/server";
+import { z } from "zod";
 import { getRequestAuth } from "@/lib/supabase/request";
 import { runAppBuild } from "@/lib/run-app-build";
-import { checkAndRecordGeneration } from "@/lib/generation-limit";
+import { checkAndRecordGeneration, limitResponseBody } from "@/lib/generation-limit";
+import { appBuildModelFor, getUserPlan } from "@/lib/entitlements";
 import { isMissingColumnError, MISSING_APP_MIGRATION_MESSAGE } from "@/lib/db-errors";
 import { GENERATION_MAX_SECONDS, type ProjectRow } from "@/lib/types";
 
@@ -9,16 +11,35 @@ import { GENERATION_MAX_SECONDS, type ProjectRow } from "@/lib/types";
 // match GENERATION_MAX_SECONDS in lib/types.ts (this value has to be a literal).
 export const maxDuration = 300;
 
+// Optional body: { fixErrors: [...] } fixes errors someone hit while using
+// the app (reported by the preview) instead of building a new version.
+const bodySchema = z.object({
+  fixErrors: z.array(z.string().trim().min(1).max(600)).min(1).max(8).optional(),
+});
+
 export async function POST(
   request: Request,
   ctx: RouteContext<"/api/projects/[id]/build-app">
 ) {
   const { id } = await ctx.params;
-  const { supabase, user } = await getRequestAuth(request);
+  const { supabase, user, audience } = await getRequestAuth(request);
 
   if (!user) {
     return NextResponse.json({ error: "You must be signed in." }, { status: 401 });
   }
+
+  let body: unknown = {};
+  try {
+    const raw = await request.text();
+    if (raw.trim()) body = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+  const parsed = bodySchema.safeParse(body ?? {});
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+  const fixErrors = parsed.data.fixErrors ?? [];
 
   const { data: project } = await supabase
     .from("projects")
@@ -32,6 +53,12 @@ export async function POST(
   if (!project.generated_brief) {
     return NextResponse.json(
       { error: "Generate the BuildBrief first, then build the app." },
+      { status: 400 }
+    );
+  }
+  if (fixErrors.length && !project.app_html) {
+    return NextResponse.json(
+      { error: "Build the app first, then BuildBrief can fix it." },
       { status: 400 }
     );
   }
@@ -68,7 +95,11 @@ export async function POST(
 
   // Counted once the project is marked, so a setup problem above doesn't use
   // up one of the user's daily builds.
-  const limit = await checkAndRecordGeneration(supabase, user.id, "build", project.id);
+  const plan = await getUserPlan(supabase, user.id);
+  const limit = await checkAndRecordGeneration(supabase, user.id, "build", project.id, {
+    plan,
+    audience,
+  });
   if (!limit.allowed) {
     await supabase
       .from("projects")
@@ -78,16 +109,21 @@ export async function POST(
         app_started_at: project.app_started_at,
       })
       .eq("id", id);
-    return NextResponse.json({ error: limit.message }, { status: 429 });
+    return NextResponse.json(limitResponseBody(limit), { status: 429 });
   }
 
   after(() =>
-    runAppBuild(supabase, project.id, {
-      name: project.name,
-      projectType: project.project_type,
-      idea: project.idea,
-      brief: project.generated_brief!,
-    })
+    runAppBuild(
+      supabase,
+      project.id,
+      {
+        name: project.name,
+        projectType: project.project_type,
+        idea: project.idea,
+        brief: project.generated_brief!,
+      },
+      { previousHtml: project.app_html, fixErrors, model: appBuildModelFor(plan) }
+    )
   );
 
   return NextResponse.json({ started: true });

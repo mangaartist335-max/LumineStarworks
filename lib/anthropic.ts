@@ -11,7 +11,7 @@ const TOOL_NAME = "submit_build_brief";
 // models (Haiku 4.5 and newer, Sonnet, Opus) allow far more output than
 // this; only the retired Claude 3 Haiku models have small caps, and asking
 // for more than a model supports is a 400 at request time.
-function maxTokensFor(model: string): number {
+export function maxTokensFor(model: string): number {
   if (model.startsWith("claude-3-haiku")) return 4096;
   if (model.startsWith("claude-3-5-haiku")) return 8192;
   return 32000;

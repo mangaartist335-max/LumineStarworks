@@ -21,7 +21,14 @@ const eslintConfig = defineConfig([
     // MoneyBeats is a Flutter app; its Supabase Edge Functions are Deno code
     // with their own config (moneybeats/supabase/functions/deno.json).
     "moneybeats/**",
+    // MoneyBeats' compiled web build (tool/publish_web.sh), not source code.
+    "public/moneybeats/**",
   ]),
+  {
+    // Node test scripts (CommonJS) run outside the Next.js app.
+    files: ["tests/**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
 ]);
 
 export default eslintConfig;

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Paint</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#16131f;color:#f3effa;font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center}
+  .app{width:min(980px,100%);padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 220px;align-items:start}
+  @media (max-width:700px){.app{grid-template-columns:1fr}}
+  h1{margin:0 0 2px;font-size:20px;letter-spacing:-.02em}
+  .sub{color:#a59fba;font-size:13px}
+  .board{background:#221d31;border-radius:18px;padding:12px;border:1px solid #302a44}
+  #grid{display:grid;grid-template-columns:repeat(16,1fr);aspect-ratio:1;width:100%;max-width:560px;margin:0 auto;border-radius:10px;overflow:hidden;touch-action:none;background:#fff;cursor:crosshair}
+  #grid div{border-right:1px solid rgba(0,0,0,.06);border-bottom:1px solid rgba(0,0,0,.06)}
+  .tools{background:#221d31;border-radius:18px;padding:14px;border:1px solid #302a44;display:grid;gap:14px}
+  .tools h2{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#a59fba}
+  .swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+  .sw{all:unset;aspect-ratio:1;border-radius:8px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+  .sw[aria-pressed=true]{box-shadow:0 0 0 2px #16131f,0 0 0 4px #fff}
+  .sw:focus-visible{outline:2px solid #a99af8;outline-offset:2px}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  button.tool{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:8px;background:#302a44;color:#f3effa;font-weight:600}
+  button.tool[aria-pressed=true]{background:linear-gradient(135deg,#4462db,#7444e3)}
+  button.tool:focus-visible{outline:2px solid #a99af8;outline-offset:2px}
+  label.check{display:flex;gap:8px;align-items:center;font-size:14px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="board">
+    <div style="margin-bottom:10px"><h1>Pixel Paint</h1><div class="sub">Click or drag to paint. Try mirror mode for instant symmetry.</div></div>
+    <div id="grid" role="img" aria-label="16 by 16 pixel canvas"></div>
+  </div>
+  <div class="tools">
+    <div><h2>Colours</h2><div class="swatches" id="swatches" role="group" aria-label="Colours"></div></div>
+    <div><h2>Tools</h2><div class="btns" role="group" aria-label="Tools">
+      <button class="tool" data-tool="brush" aria-pressed="true">Brush</button>
+      <button class="tool" data-tool="eraser" aria-pressed="false">Eraser</button>
+      <button class="tool" data-tool="fill" aria-pressed="false">Fill</button>
+      <button class="tool" id="clear">Clear</button>
+    </div></div>
+    <label class="check"><input type="checkbox" id="mirror" checked> Mirror mode</label>
+    <div class="btns"><button class="tool" id="undo">Undo</button><button class="tool" id="heart">Heart ♥</button></div>
+  </div>
+</div>
+<script>
+  var N = 16, cells = [], color = "#7444e3", tool = "brush", down = false, undoStack = [];
+  var PALETTE = ["#1a1626","#ffffff","#ff5c7a","#ff9f43","#ffd93d","#6bcb77","#4d96ff","#7444e3","#c77dff","#8b5e3c","#9aa0b8","#00c2c7"];
+  var grid = document.getElementById("grid");
+  for (var i = 0; i < N*N; i++) { var d = document.createElement("div"); d.dataset.i = i; d.style.background = "#ffffff"; grid.appendChild(d); cells.push(d); }
+  var sw = document.getElementById("swatches");
+  PALETTE.forEach(function(c){ var b = document.createElement("button"); b.className = "sw"; b.style.background = c; b.setAttribute("aria-label", "Colour " + c); b.setAttribute("aria-pressed", String(c === color)); b.onclick = function(){ color = c; setTool("brush"); sw.querySelectorAll(".sw").forEach(function(x){ x.setAttribute("aria-pressed", String(x === b)); }); }; sw.appendChild(b); });
+  function setTool(t){ tool = t; document.querySelectorAll("[data-tool]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.tool === t)); }); }
+  document.querySelectorAll("[data-tool]").forEach(function(b){ b.onclick = function(){ setTool(b.dataset.tool); }; });
+  function snapshot(){ undoStack.push(cells.map(function(c){ return c.style.background; })); if (undoStack.length > 40) undoStack.shift(); }
+  function paint(i){
+    var c = tool === "eraser" ? "#ffffff" : color;
+    var targets = [i];
+    if (document.getElementById("mirror").checked) { var r = Math.floor(i/N), col = i%N; targets.push(r*N + (N-1-col)); }
+    targets.forEach(function(t){ cells[t].style.background = c; });
+  }
+  function fill(i){
+    var target = cells[i].style.background, c = color; if (target === cells[i].style.background && toRgb(c) === target) return;
+    var stack = [i], seen = {};
+    while (stack.length) { var k = stack.pop(); if (seen[k] || cells[k].style.background !== target) continue; seen[k] = 1; cells[k].style.background = c;
+      var r = Math.floor(k/N), col = k%N; if (col>0) stack.push(k-1); if (col<N-1) stack.push(k+1); if (r>0) stack.push(k-N); if (r<N-1) stack.push(k+N); }
+  }
+  function toRgb(hex){ var d = document.createElement("div"); d.style.background = hex; return d.style.background; }
+  function cellAt(e){ var el = document.elementFromPoint(e.clientX, e.clientY); return el && el.parentNode === grid ? Number(el.dataset.i) : -1; }
+  grid.addEventListener("pointerdown", function(e){ var i = cellAt(e); if (i < 0) return; snapshot(); if (tool === "fill") { fill(i); return; } down = true; paint(i); });
+  grid.addEventListener("pointermove", function(e){ if (!down) return; var i = cellAt(e); if (i >= 0) paint(i); });
+  addEventListener("pointerup", function(){ down = false; });
+  document.getElementById("clear").onclick = function(){ snapshot(); cells.forEach(function(c){ c.style.background = "#ffffff"; }); };
+  document.getElementById("undo").onclick = function(){ var h = undoStack.pop(); if (h) cells.forEach(function(c, i){ c.style.background = h[i]; }); };
+  document.getElementById("heart").onclick = function(){
+    snapshot(); cells.forEach(function(c){ c.style.background = "#ffffff"; });
+    var rows = ["0000000000000000","0011100000111000","0111110001111100","1111111011111110","1111111111111110","1111111111111110","0111111111111100","0011111111111000","0001111111110000","0000111111100000","0000011111000000","0000001110000000","0000000100000000"];
+    rows.forEach(function(row, r){ for (var c = 0; c < N; c++) if (row[c] === "1") cells[(r+2)*N + c].style.background = "#ff5c7a"; });
+  };
+</script>
+</body>
+</html>

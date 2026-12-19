@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BuildBrief Settings</title>
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/settings.css" />
+    <script type="module" src="/src/settings.ts"></script>
+  </head>
+  <body class="settings">
+    <nav class="sidebar" aria-label="Settings">
+      <div class="sidebar-brand"><span id="side-mark"></span><span>Settings</span></div>
+      <div role="tablist" aria-orientation="vertical" aria-label="Settings sections" id="tabs">
+        <button role="tab" id="tab-general" aria-controls="panel-general" data-tab="general">General</button>
+        <button role="tab" id="tab-workspace" aria-controls="panel-workspace" data-tab="workspace">Workspace</button>
+        <button role="tab" id="tab-account" aria-controls="panel-account" data-tab="account">Account</button>
+        <button role="tab" id="tab-updates" aria-controls="panel-updates" data-tab="updates">Updates</button>
+        <button role="tab" id="tab-about" aria-controls="panel-about" data-tab="about">About</button>
+      </div>
+    </nav>
+
+    <main class="content">
+      <!-- General -->
+      <section role="tabpanel" id="panel-general" aria-labelledby="tab-general" tabindex="0">
+        <h1>General</h1>
+
+        <div class="group">
+          <h2>Starting up</h2>
+          <div class="row">
+            <div class="row-text">
+              <span class="label" id="lbl-autostart">Open BuildBrief when you sign in to Windows</span>
+              <span class="hint" id="hint-autostart">Starts BuildBrief for you each time you sign in.</span>
+            </div>
+            <button type="button" class="switch" role="switch" id="autostart" aria-checked="false" aria-labelledby="lbl-autostart" aria-describedby="hint-autostart"></button>
+          </div>
+          <fieldset class="row radios">
+            <legend class="label">When BuildBrief opens, show</legend>
+            <label><input type="radio" name="resume" value="last" id="resume-last" /> The page you were on last</label>
+            <label><input type="radio" name="resume" value="dashboard" id="resume-dashboard" /> Your dashboard</label>
+          </fieldset>
+        </div>
+
+        <div class="group">
+          <h2>Motion</h2>
+          <div class="row">
+            <div class="row-text">
+              <span class="label" id="lbl-motion">Reduce motion</span>
+              <span class="hint" id="hint-motion">Keeps the startup screen still. BuildBrief also follows the animation setting in Windows.</span>
+            </div>
+            <button type="button" class="switch" role="switch" id="reduce-motion" aria-checked="false" aria-labelledby="lbl-motion" aria-describedby="hint-motion"></button>
+          </div>
+        </div>
+        <p class="status" id="general-status" role="status"></p>
+      </section>
+
+      <!-- Workspace -->
+      <section role="tabpanel" id="panel-workspace" aria-labelledby="tab-workspace" tabindex="0" hidden>
+        <h1>Workspace</h1>
+
+        <div class="group">
+          <h2>Exports</h2>
+          <p class="hint">Apps, blueprints, CLAUDE.md and AGENTS.md files you download from BuildBrief are saved here.</p>
+          <div class="folder">
+            <span class="folder-path selectable" id="export-dir"></span>
+            <span class="folder-tag" id="export-default">Default</span>
+          </div>
+          <div class="button-row">
+            <button type="button" class="btn" id="change-folder">Change folder…</button>
+            <button type="button" class="btn" id="open-folder">Open folder</button>
+            <button type="button" class="btn btn-quiet" id="reset-folder">Use default folder</button>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="label" id="lbl-reveal">Show each file in File Explorer after it's saved</span>
+            </div>
+            <button type="button" class="switch" role="switch" id="reveal" aria-checked="false" aria-labelledby="lbl-reveal"></button>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-head">
+            <h2>Recent exports</h2>
+            <button type="button" class="btn btn-quiet" id="clear-exports">Clear list</button>
+          </div>
+          <ul class="exports" id="exports" aria-label="Recent exports"></ul>
+          <p class="hint" id="exports-empty">Nothing exported yet. When you download an app or blueprint in BuildBrief, it appears here.</p>
+          <p class="hint small">Clearing the list doesn't delete any files.</p>
+        </div>
+        <p class="status" id="workspace-status" role="status"></p>
+      </section>
+
+      <!-- Account -->
+      <section role="tabpanel" id="panel-account" aria-labelledby="tab-account" tabindex="0" hidden>
+        <h1>Account</h1>
+        <p class="lead">Your account, plan and usage live on BuildBrief's servers, so they're the same here, in your browser and on your phone.</p>
+        <div class="cards">
+          <button type="button" class="card" data-page="account">
+            <span class="card-title">Account and plan</span>
+            <span class="hint">Your plan, today's usage and account details.</span>
+          </button>
+          <button type="button" class="card" data-page="billing">
+            <span class="card-title">Manage billing</span>
+            <span class="hint">Payment details and invoices. Billing opens securely in your web browser.</span>
+          </button>
+          <button type="button" class="card" data-page="pricing">
+            <span class="card-title">Compare plans</span>
+            <span class="hint">Free, Pro and Pro+.</span>
+          </button>
+        </div>
+        <p class="hint small">To sign out, use the account menu in BuildBrief.</p>
+      </section>
+
+      <!-- Updates -->
+      <section role="tabpanel" id="panel-updates" aria-labelledby="tab-updates" tabindex="0" hidden>
+        <h1>Updates</h1>
+        <div class="group">
+          <div class="version-line">
+            <span class="version-name">BuildBrief <span id="update-current"></span></span>
+            <span class="badge" id="update-channel"></span>
+          </div>
+
+          <div id="updates-off" hidden>
+            <p class="hint">Automatic updates aren't set up in this copy of BuildBrief. <span id="updates-off-site">New versions are on the BuildBrief website.</span></p>
+          </div>
+
+          <div id="updates-on" hidden>
+            <div class="button-row">
+              <button type="button" class="btn btn-primary" id="check-updates">Check for updates</button>
+            </div>
+            <p class="status" id="update-status" role="status" aria-live="polite"></p>
+
+            <div class="update-card" id="update-available" hidden>
+              <h2 id="update-title"></h2>
+              <p class="hint" id="update-date"></p>
+              <div class="notes selectable" id="update-notes"></div>
+              <div class="button-row">
+                <button type="button" class="btn btn-primary" id="install-update">Download and install</button>
+              </div>
+              <div class="bar" id="update-bar" role="progressbar" aria-label="Update download" aria-valuemin="0" aria-valuemax="100" hidden><span id="update-bar-fill"></span></div>
+              <p class="hint small">Updates are checked against BuildBrief's signing key before they're installed. BuildBrief restarts when it's done.</p>
+            </div>
+
+            <div class="row">
+              <div class="row-text">
+                <span class="label" id="lbl-autoupdate">Check for updates when BuildBrief starts</span>
+                <span class="hint">You'll be asked before anything is downloaded.</span>
+              </div>
+              <button type="button" class="switch" role="switch" id="auto-update" aria-checked="false" aria-labelledby="lbl-autoupdate"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- About -->
+      <section role="tabpanel" id="panel-about" aria-labelledby="tab-about" tabindex="0" hidden>
+        <h1 class="sr-only">About</h1>
+        <div class="about-hero">
+          <span id="about-mark"></span>
+          <div>
+            <p class="about-name">BuildBrief</p>
+            <p class="hint">Describe it. Plan it. Play it.</p>
+            <p class="about-version" id="about-version"></p>
+          </div>
+        </div>
+        <p>Developed by <strong>Lumine StarWorks</strong>.</p>
+        <p class="hint small">© 2026 Lumine StarWorks. All rights reserved.</p>
+
+        <div class="link-list">
+          <button type="button" class="link" data-link="website" id="about-website" hidden>Official website</button>
+          <button type="button" class="link" data-link="docs">Getting started</button>
+          <button type="button" class="link" data-link="releaseNotes" id="about-notes" hidden>Release notes</button>
+          <button type="button" class="link" data-link="support">Help and support</button>
+          <button type="button" class="link" data-link="privacy">Privacy policy</button>
+          <button type="button" class="link" data-link="terms">Terms of service</button>
+          <button type="button" class="link" id="licenses">Third-party licences</button>
+        </div>
+
+        <details class="tech">
+          <summary>Technical details</summary>
+          <dl class="selectable" id="tech"></dl>
+        </details>
+        <p class="status" id="about-status" role="status"></p>
+      </section>
+    </main>
+  </body>
+</html>

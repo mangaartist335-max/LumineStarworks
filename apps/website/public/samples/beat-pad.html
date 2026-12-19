@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beat Pad</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(80% 60% at 50% 0%,#2a1d5c,#0b0b14 70%);color:#f2f0ff;font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center}
+  .app{width:min(760px,100%);padding:18px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  h1{margin:0;font-size:22px;letter-spacing:-.02em}
+  .sub{color:#a9a3c9;font-size:13px}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:9px 14px;font-weight:700;color:#fff;background:#2a2547}
+  button.play{background:linear-gradient(135deg,#4462db,#7444e3)}
+  button:focus-visible,input:focus-visible{outline:2px solid #a99af8;outline-offset:2px}
+  .seq{display:grid;gap:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:12px}
+  .row{display:grid;grid-template-columns:72px repeat(8,1fr);gap:6px;align-items:center}
+  .row span{font-size:12px;color:#a9a3c9;font-weight:600}
+  .step{all:unset;aspect-ratio:1;border-radius:10px;background:rgba(255,255,255,.07);cursor:pointer;transition:transform .08s,background .15s}
+  .step[aria-pressed=true]{background:var(--c)}
+  .step.now{transform:scale(1.08);box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+  .step:focus-visible{outline:2px solid #a99af8;outline-offset:2px}
+  .pads{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  .pad{all:unset;cursor:pointer;border-radius:16px;padding:18px 8px;text-align:center;font-weight:700;background:var(--c);opacity:.85;transition:transform .08s,opacity .1s}
+  .pad:active,.pad.hit{transform:scale(.96);opacity:1}
+  .pad:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  label{font-size:13px;color:#a9a3c9;display:flex;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div><h1>Beat Pad</h1><div class="sub">Tap the pads, or switch on steps and press Play.</div></div>
+    <div class="controls">
+      <button class="play" id="play">▶ Play</button>
+      <button id="clear">Clear</button>
+      <label>Tempo <input id="tempo" type="range" min="70" max="160" value="104" aria-label="Tempo"> <b id="bpm">104</b></label>
+    </div>
+  </header>
+  <div class="seq" id="seq"></div>
+  <div class="pads" id="pads"></div>
+</div>
+<script>
+  var SOUNDS = [
+    {n:"Kick", c:"#7444e3", play:function(a,t){ var o=a.createOscillator(),g=a.createGain(); o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(40,t+.25); g.gain.setValueAtTime(1,t); g.gain.exponentialRampToValueAtTime(.001,t+.3); o.connect(g).connect(a.destination); o.start(t); o.stop(t+.3); }},
+    {n:"Snare", c:"#4462db", play:function(a,t){ var len=a.sampleRate*.2, b=a.createBuffer(1,len,a.sampleRate), d=b.getChannelData(0); for(var i=0;i<len;i++) d[i]=Math.random()*2-1; var s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); s.buffer=b; f.type="highpass"; f.frequency.value=1200; g.gain.setValueAtTime(.6,t); g.gain.exponentialRampToValueAtTime(.001,t+.18); s.connect(f).connect(g).connect(a.destination); s.start(t); }},
+    {n:"Hi-hat", c:"#00a6b0", play:function(a,t){ var len=a.sampleRate*.06, b=a.createBuffer(1,len,a.sampleRate), d=b.getChannelData(0); for(var i=0;i<len;i++) d[i]=Math.random()*2-1; var s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); s.buffer=b; f.type="highpass"; f.frequency.value=7000; g.gain.setValueAtTime(.3,t); g.gain.exponentialRampToValueAtTime(.001,t+.05); s.connect(f).connect(g).connect(a.destination); s.start(t); }},
+    {n:"Chime", c:"#d6409f", play:function(a,t){ [523.25,659.25].forEach(function(fq){ var o=a.createOscillator(),g=a.createGain(); o.type="triangle"; o.frequency.value=fq; g.gain.setValueAtTime(.18,t); g.gain.exponentialRampToValueAtTime(.001,t+.5); o.connect(g).connect(a.destination); o.start(t); o.stop(t+.5); }); }}
+  ];
+  var STEPS = 8, pattern = [[1,0,0,0,1,0,0,0],[0,0,1,0,0,0,1,0],[1,1,1,1,1,1,1,1],[0,0,0,0,0,0,0,1]], ctx = null, playing = false, step = 0, timer = null;
+  function audio(){ if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended") ctx.resume(); return ctx; }
+  var seq = document.getElementById("seq"), padsEl = document.getElementById("pads"), stepEls = [];
+  SOUNDS.forEach(function(s, r){
+    var row = document.createElement("div"); row.className = "row"; var lab = document.createElement("span"); lab.textContent = s.n; row.appendChild(lab); stepEls[r] = [];
+    for (var i = 0; i < STEPS; i++) { (function(i){ var b = document.createElement("button"); b.className = "step"; b.style.setProperty("--c", s.c); b.setAttribute("aria-label", s.n + " step " + (i+1)); b.setAttribute("aria-pressed", String(!!pattern[r][i]));
+      b.onclick = function(){ pattern[r][i] = pattern[r][i] ? 0 : 1; b.setAttribute("aria-pressed", String(!!pattern[r][i])); }; row.appendChild(b); stepEls[r][i] = b; })(i); }
+    seq.appendChild(row);
+    var pad = document.createElement("button"); pad.className = "pad"; pad.style.setProperty("--c", s.c); pad.textContent = s.n;
+    pad.onclick = function(){ var a = audio(); s.play(a, a.currentTime); pad.classList.add("hit"); setTimeout(function(){ pad.classList.remove("hit"); }, 120); };
+    padsEl.appendChild(pad);
+  });
+  function tick(){
+    var a = audio(), t = a.currentTime + .02;
+    stepEls.forEach(function(r){ r.forEach(function(b, i){ b.classList.toggle("now", i === step); }); });
+    SOUNDS.forEach(function(s, r){ if (pattern[r][step]) s.play(a, t); });
+    step = (step + 1) % STEPS;
+  }
+  function interval(){ return 60000 / Number(document.getElementById("tempo").value) / 2; }
+  document.getElementById("play").onclick = function(){
+    playing = !playing; this.textContent = playing ? "■ Stop" : "▶ Play";
+    if (playing) { audio(); step = 0; tick(); timer = setInterval(tick, interval()); } else { clearInterval(timer); stepEls.forEach(function(r){ r.forEach(function(b){ b.classList.remove("now"); }); }); }
+  };
+  document.getElementById("tempo").oninput = function(){ document.getElementById("bpm").textContent = this.value; if (playing) { clearInterval(timer); timer = setInterval(tick, interval()); } };
+  document.getElementById("clear").onclick = function(){ pattern = pattern.map(function(r){ return r.map(function(){ return 0; }); }); stepEls.forEach(function(r){ r.forEach(function(b){ b.setAttribute("aria-pressed", "false"); }); }); };
+  document.addEventListener("visibilitychange", function(){ if (document.hidden && playing) document.getElementById("play").click(); });
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ import {
   RotateCw,
   Smartphone,
   Sparkles,
+  Wrench,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -20,6 +21,7 @@ import { cn, slugify } from "@/lib/utils";
 import type { ProjectRow } from "@/lib/types";
 import { playSfx } from "@/lib/sfx";
 import { withAudioBoost } from "@/lib/audio-boost";
+import { APP_ERROR_MESSAGE_TYPE, prepareAppPreview } from "@/lib/app-runtime";
 
 const BUILD_STEPS = [
   "Reading your blueprint…",
@@ -31,12 +33,22 @@ const BUILD_STEPS = [
   "Almost there…",
 ];
 
+const FIX_STEPS = [
+  "Finding what went wrong…",
+  "Fixing it…",
+  "Double-checking everything…",
+  "Almost there…",
+];
+
+const MAX_REPORTED_ERRORS = 6;
+
 // The built app is untrusted generated code. It runs in an iframe sandbox
 // WITHOUT allow-same-origin, so it gets an opaque origin: it can't read
 // BuildBrief's cookies, storage or session, or reach into this page.
 const SANDBOX = "allow-scripts allow-forms allow-modals allow-pointer-lock";
 
 type Device = "phone" | "desktop";
+type Job = "build" | "fix";
 
 export function AppBuilderModal({
   open,
@@ -60,29 +72,67 @@ export function AppBuilderModal({
     project.project_type === "Mobile App" ? "phone" : "desktop"
   );
   const [previewKey, setPreviewKey] = useState(0);
+  const [job, setJob] = useState<Job>("build");
+  // Errors the app reported while being used, since the preview last loaded.
+  const [appErrors, setAppErrors] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [canUpgrade, setCanUpgrade] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const watch = useCallback(() => {
-    start(project.id, {
-      onDone: (built) => {
-        playSfx("fanfare");
-        onBuilt?.();
-        setHtml(built);
-        setError(null);
-        setIsBuilding(false);
-        setPreviewKey((k) => k + 1);
-      },
-      onFailed: (message) => {
-        playSfx("error");
-        setError(message);
-        setIsBuilding(false);
-      },
-    });
-  }, [project.id, start, onBuilt]);
+  const reloadPreview = useCallback(() => {
+    setAppErrors([]);
+    setPreviewKey((k) => k + 1);
+  }, []);
+
+  const watch = useCallback(
+    (current: Job) => {
+      start(project.id, {
+        onDone: (built, unfinished) => {
+          if (unfinished) {
+            playSfx("error");
+            setNotice(unfinished);
+          } else {
+            playSfx(current === "fix" ? "success" : "fanfare");
+            setNotice(null);
+            onBuilt?.();
+          }
+          setHtml(built);
+          setError(null);
+          setIsBuilding(false);
+          reloadPreview();
+        },
+        onFailed: (message) => {
+          playSfx("error");
+          setError(message);
+          setIsBuilding(false);
+        },
+      });
+    },
+    [project.id, start, onBuilt, reloadPreview]
+  );
+
+  // Errors come from the app inside the sandboxed preview. Only messages from
+  // that exact frame count, and they're only ever shown or sent back to the
+  // server as plain text.
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) return;
+      const data = event.data as { type?: unknown; message?: unknown } | null;
+      if (data?.type !== APP_ERROR_MESSAGE_TYPE || typeof data.message !== "string") return;
+      const message = data.message.trim().slice(0, 500);
+      if (!message) return;
+      setAppErrors((list) =>
+        list.includes(message) || list.length >= MAX_REPORTED_ERRORS ? list : [...list, message]
+      );
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
 
   // Pick up a build that's already running whenever the window opens.
   useEffect(() => {
-    if (open && isBuilding && !polling) watch();
-  }, [open, isBuilding, polling, watch]);
+    if (open && isBuilding && !polling) watch(job);
+  }, [open, isBuilding, polling, watch, job]);
 
   useEffect(() => stop, [stop]);
 
@@ -99,16 +149,23 @@ export function AppBuilderModal({
     };
   }, [open, onClose]);
 
-  async function handleBuild() {
+  async function startJob(next: Job) {
     setStarting(true);
     setError(null);
+    setNotice(null);
     playSfx("start");
     try {
-      const res = await fetch(`/api/projects/${project.id}/build-app`, { method: "POST" });
+      const res = await fetch(`/api/projects/${project.id}/build-app`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next === "fix" ? { fixErrors: appErrors } : {}),
+      });
       const data = await res.json().catch(() => ({}));
+      setCanUpgrade(!res.ok && !!data.upgrade);
       if (!res.ok) throw new Error(data.error || "Couldn't start the build. Please try again.");
+      setJob(next);
       setIsBuilding(true);
-      watch();
+      watch(next);
     } catch (err) {
       playSfx("error");
       setError(err instanceof Error ? err.message : "Couldn't start the build. Please try again.");
@@ -116,6 +173,9 @@ export function AppBuilderModal({
       setStarting(false);
     }
   }
+
+  const handleBuild = () => startJob("build");
+  const handleFix = () => startJob("fix");
 
   function handleDownload() {
     if (!html) return;
@@ -130,16 +190,18 @@ export function AppBuilderModal({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
       <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative flex h-full max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-border-strong bg-surface shadow-2xl">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 sm:px-5">
-          <div className="mr-auto flex min-w-0 items-center gap-2">
-            <Hammer className="h-4 w-4 shrink-0 text-accent" />
+      {/* min-w-0: never wider than the screen, even with a very long project name. */}
+      <div className="relative flex h-full max-h-[94vh] w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-xl border border-border-strong bg-surface shadow-2xl">
+        {/* One row on every screen: the name shortens with "…" before any button moves. */}
+        <div className="flex items-center gap-1.5 border-b border-border px-3 py-3 sm:gap-2 sm:px-5">
+          <div className="mr-auto flex min-w-0 flex-1 items-center gap-2">
+            <Hammer className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
             <h2 className="truncate text-base font-semibold">{project.name}</h2>
           </div>
 
           {showPreview && (
             <>
-              <div className="flex rounded-lg border border-border p-0.5">
+              <div className="hidden rounded-lg border border-border p-0.5 sm:flex">
                 <DeviceButton active={device === "phone"} onClick={() => setDevice("phone")} label="Phone">
                   <Smartphone className="h-4 w-4" />
                 </DeviceButton>
@@ -147,12 +209,12 @@ export function AppBuilderModal({
                   <Monitor className="h-4 w-4" />
                 </DeviceButton>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => setPreviewKey((k) => k + 1)} title="Restart the app">
-                <RotateCw className="h-4 w-4" />
+              <Button variant="ghost" size="sm" onClick={reloadPreview} title="Restart the app" aria-label="Restart the app">
+                <RotateCw className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Restart</span>
               </Button>
-              <Button variant="secondary" size="sm" onClick={handleDownload}>
-                <Download className="h-4 w-4" />
+              <Button variant="secondary" size="sm" onClick={handleDownload} title="Download the app" aria-label="Download the app">
+                <Download className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Download</span>
               </Button>
               <Button size="sm" onClick={handleBuild} disabled={starting}>
@@ -165,18 +227,30 @@ export function AppBuilderModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-foreground"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-foreground"
             aria-label="Close"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        {error && showPreview && <ErrorBox message={error} className="mx-4 mt-3 sm:mx-5" />}
+        {error && showPreview && (
+          <ErrorBox message={error} upgrade={canUpgrade} className="mx-4 mt-3 sm:mx-5" />
+        )}
+        {notice && showPreview && !error && (
+          <NoticeBox message={notice} onDismiss={() => setNotice(null)} className="mx-4 mt-3 sm:mx-5" />
+        )}
+        {showPreview && appErrors.length > 0 && (
+          <FixBanner errors={appErrors} starting={starting} onFix={handleFix} className="mx-4 mt-3 sm:mx-5" />
+        )}
 
         <div className="relative min-h-0 flex-1 bg-background">
           {isBuilding ? (
-            <BuildingState />
+            <BuildingState
+              key={job}
+              steps={job === "fix" ? FIX_STEPS : BUILD_STEPS}
+              title={job === "fix" ? "Fixing your app" : undefined}
+            />
           ) : showPreview ? (
             <div className="flex h-full items-center justify-center p-3 sm:p-5">
               <div
@@ -189,8 +263,9 @@ export function AppBuilderModal({
               >
                 <iframe
                   key={previewKey}
+                  ref={iframeRef}
                   title={`${project.name} app preview`}
-                  srcDoc={html ? withAudioBoost(html) : ""}
+                  srcDoc={html ? prepareAppPreview(html) : ""}
                   sandbox={SANDBOX}
                   referrerPolicy="no-referrer"
                   className="h-full w-full border-0 bg-white"
@@ -201,6 +276,7 @@ export function AppBuilderModal({
             <IdleState
               projectName={project.name}
               error={error}
+              upgrade={canUpgrade}
               starting={starting}
               onBuild={handleBuild}
             />
@@ -240,7 +316,15 @@ function DeviceButton({
   );
 }
 
-function ErrorBox({ message, className }: { message: string; className?: string }) {
+function ErrorBox({
+  message,
+  upgrade,
+  className,
+}: {
+  message: string;
+  upgrade?: boolean;
+  className?: string;
+}) {
   return (
     <div
       className={cn(
@@ -249,7 +333,98 @@ function ErrorBox({ message, className }: { message: string; className?: string 
       )}
     >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-      {message}
+      <span>
+        {message}
+        {upgrade && (
+          <>
+            {" "}
+            <a href="/pricing" className="font-medium underline underline-offset-2">
+              See plans
+            </a>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function NoticeBox({
+  message,
+  onDismiss,
+  className,
+}: {
+  message: string;
+  onDismiss: () => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-left text-sm text-foreground",
+        className
+      )}
+    >
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+      <span className="flex-1">{message}</span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="-m-1 flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted hover:text-foreground"
+        aria-label="Dismiss"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+function FixBanner({
+  errors,
+  starting,
+  onFix,
+  className,
+}: {
+  errors: string[];
+  starting: boolean;
+  onFix: () => void;
+  className?: string;
+}) {
+  const [showDetails, setShowDetails] = useState(false);
+  return (
+    <div
+      role="status"
+      className={cn(
+        "animate-fade-up rounded-lg border border-accent/30 bg-accent/10 px-3.5 py-2.5 text-sm",
+        className
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Wrench className="h-4 w-4 shrink-0 text-accent" />
+        <p className="min-w-0 flex-1">
+          <span className="font-medium text-foreground">Something in this app isn&apos;t working right.</span>{" "}
+          <span className="text-muted">BuildBrief can fix it for you in about a minute.</span>{" "}
+          <button
+            type="button"
+            onClick={() => setShowDetails((v) => !v)}
+            className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          >
+            {showDetails ? "Hide details" : "Details"}
+          </button>
+        </p>
+        <Button size="sm" onClick={onFix} disabled={starting}>
+          {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          Fix it for me
+        </Button>
+      </div>
+      {showDetails && (
+        <ul className="mt-2 space-y-1 border-t border-accent/20 pt-2 font-mono text-xs text-muted">
+          {errors.map((e) => (
+            <li key={e} className="break-words">
+              {e}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -257,11 +432,13 @@ function ErrorBox({ message, className }: { message: string; className?: string 
 function IdleState({
   projectName,
   error,
+  upgrade,
   starting,
   onBuild,
 }: {
   projectName: string;
   error: string | null;
+  upgrade: boolean;
   starting: boolean;
   onBuild: () => void;
 }) {
@@ -283,17 +460,21 @@ function IdleState({
         <li>🔊 Sound effects, with a mute button</li>
         <li>📦 One file you can share or keep building on</li>
       </ul>
-      {error && <ErrorBox message={error} className="mt-6 max-w-md" />}
+      {error && <ErrorBox message={error} upgrade={upgrade} className="mt-6 max-w-md" />}
       <Button size="lg" className="mt-7" onClick={onBuild} disabled={starting}>
         {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
         {error ? "Try again" : "Build my app"}
       </Button>
-      <p className="mt-3 text-xs text-muted-foreground">Takes about a minute or two.</p>
+      <p className="mt-3 text-xs text-muted">Usually takes a minute or two.</p>
+      <p className="mt-4 max-w-md text-xs text-muted">
+        Built by AI from your blueprint, so each build comes out a little different. It&apos;s a
+        working prototype: test it before sharing it with real users or real data.
+      </p>
     </div>
   );
 }
 
-function BuildingState() {
+function BuildingState({ steps, title }: { steps: string[]; title?: string }) {
   const [step, setStep] = useState(0);
   const [seconds, setSeconds] = useState(0);
   const startedRef = useRef<number | null>(null);
@@ -303,18 +484,19 @@ function BuildingState() {
       if (startedRef.current === null) startedRef.current = Date.now();
       const elapsed = Math.floor((Date.now() - startedRef.current) / 1000);
       setSeconds(elapsed);
-      setStep(Math.min(Math.floor(elapsed / 12), BUILD_STEPS.length - 1));
+      setStep(Math.min(Math.floor(elapsed / 12), steps.length - 1));
     }, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [steps.length]);
 
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 text-center">
       <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full border border-border-strong bg-surface">
         <Loader2 className="h-6 w-6 animate-spin text-accent" />
       </div>
+      {title && <p className="mb-1 text-xs font-medium uppercase tracking-wider text-accent">{title}</p>}
       <p key={step} className="animate-fade-up text-base font-medium text-foreground">
-        {BUILD_STEPS[step]}
+        {steps[step]}
       </p>
       <div className="mt-5 h-1.5 w-64 overflow-hidden rounded-full bg-surface-hover">
         <div

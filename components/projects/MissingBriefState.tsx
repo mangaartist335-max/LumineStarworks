@@ -78,7 +78,7 @@ export function MissingBriefState({ project }: { project: ProjectRow }) {
           : `Plan out "${project.name}" first, then build it into a working app.`}
       </p>
       {error && (
-        <div className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-left text-sm text-danger">
+        <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-left text-sm text-danger">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           {error}
         </div>

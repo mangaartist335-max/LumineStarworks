@@ -19,23 +19,28 @@ connect.call(b,l);connect.call(l,w);connect.call(w,ctx.destination);chains.set(c
 AudioNode.prototype.connect=function(dest){
 if(dest&&this.context&&dest===this.context.destination){arguments[0]=chainFor(this.context);}
 return connect.apply(this,arguments);};
-}catch(e){}})();</script>`;
+}catch(e){}})();</script>`.replace(/\n/g, ""); // one line, so error line numbers in the app stay the same
 
 const MARKER = "data-buildbrief-audio-boost";
+
+/**
+ * Inserts a snippet at the very start of the document's <head> (or right
+ * after <html> / the doctype), on the same line, so the app's own line
+ * numbers don't shift.
+ */
+export function injectIntoHead(html: string, snippet: string): string {
+  for (const re of [/<head\b[^>]*>/i, /<html\b[^>]*>/i, /<!doctype[^>]*>/i]) {
+    const match = re.exec(html);
+    if (match) {
+      const at = match.index + match[0].length;
+      return html.slice(0, at) + snippet + html.slice(at);
+    }
+  }
+  return snippet + html;
+}
 
 /** Adds the volume booster to a built app's HTML (once). */
 export function withAudioBoost(html: string): string {
   if (html.includes(MARKER)) return html;
-  const script = BOOST_SCRIPT.replace("<script>", `<script ${MARKER}>`);
-  const headMatch = html.match(/<head[^>]*>/i);
-  if (headMatch && headMatch.index !== undefined) {
-    const at = headMatch.index + headMatch[0].length;
-    return html.slice(0, at) + script + html.slice(at);
-  }
-  const htmlMatch = html.match(/<html[^>]*>/i);
-  if (htmlMatch && htmlMatch.index !== undefined) {
-    const at = htmlMatch.index + htmlMatch[0].length;
-    return html.slice(0, at) + script + html.slice(at);
-  }
-  return script + html;
+  return injectIntoHead(html, BOOST_SCRIPT.replace("<script>", `<script ${MARKER}>`));
 }

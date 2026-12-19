@@ -33,6 +33,7 @@ export function BuildTab({ project, onChanged }: { project: ProjectDetail; onCha
   const poll = useJobPoll(project.id, "app");
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(project.app_status === "failed" ? project.app_error : null);
+  const [notice, setNotice] = useState<string | null>(null);
   const building = poll.phase === "running";
   const ready = project.app_status === "done" && !building;
 
@@ -43,8 +44,14 @@ export function BuildTab({ project, onChanged }: { project: ProjectDetail; onCha
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.app_status]);
 
-  function done() {
-    feedback.fanfare();
+  function done(unfinished: string | null) {
+    if (unfinished) {
+      feedback.error();
+      setNotice(unfinished);
+    } else {
+      feedback.fanfare();
+      setNotice(null);
+    }
     setError(null);
     onChanged();
   }
@@ -57,6 +64,7 @@ export function BuildTab({ project, onChanged }: { project: ProjectDetail; onCha
   async function build() {
     setStarting(true);
     setError(null);
+    setNotice(null);
     feedback.start();
     try {
       await startAppBuild(project.id);
@@ -103,6 +111,7 @@ export function BuildTab({ project, onChanged }: { project: ProjectDetail; onCha
         )}
       </Card>
       {error ? <Banner tone="danger" icon="alert-circle" text={error} /> : null}
+      {notice && !error ? <Banner tone="warning" icon="information-circle" text={notice} /> : null}
       <Card style={{ gap: 8, borderRadius: radius.lg }}>
         <AppText variant="subheading">What you get</AppText>
         <AppText variant="caption">

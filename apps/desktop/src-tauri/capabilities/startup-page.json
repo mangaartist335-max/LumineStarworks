@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "startup-page",
+  "description": "The bundled startup and offline page in the main window. Applies only while the window shows that bundled page, never to the hosted BuildBrief workspace or to generated apps.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-startup-info",
+    "allow-check-connection",
+    "allow-open-workspace",
+    "allow-open-settings",
+    "allow-open-exports-folder",
+    "allow-open-link"
+  ]
+}

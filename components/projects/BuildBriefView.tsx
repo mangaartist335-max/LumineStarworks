@@ -16,6 +16,7 @@ import {
   Hammer,
   Play,
   Save,
+  Sparkles,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -89,9 +90,9 @@ function YourAppCard({
     >
       <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full accent-gradient opacity-20 blur-3xl" />
       <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wide text-accent">Your app</p>
-          <h2 className="mt-1 text-xl font-semibold sm:text-2xl">
+          <h2 className="mt-1 text-xl font-semibold [overflow-wrap:anywhere] sm:text-2xl">
             {hasApp ? `${projectName} is ready to play` : `Bring ${projectName} to life`}
           </h2>
           <p className="mt-1.5 max-w-md text-sm text-muted">
@@ -310,7 +311,7 @@ export function BuildBriefView({
           ) : (
             <button
               onClick={() => setRenaming(true)}
-              className="group flex items-center gap-2 text-left"
+              className="group flex min-w-0 max-w-full items-center gap-2 text-left"
             >
               <h1 className="truncate text-2xl font-semibold tracking-tight">
                 {project.name}
@@ -464,6 +465,15 @@ export function BuildBriefView({
             (copiedAction === "full" ? "Plan copied to clipboard." : "Copied to clipboard.")}
         </div>
       )}
+
+      <p className="mt-4 flex items-start gap-2 text-xs text-muted">
+        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+        <span>
+          Written by AI (Anthropic&apos;s Claude) from your description. It can be wrong or
+          incomplete, so check anything important before relying on it. Everything here is yours to
+          edit.
+        </span>
+      </p>
 
       {/* Body */}
       <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_220px]">

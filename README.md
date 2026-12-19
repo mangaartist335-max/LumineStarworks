@@ -23,6 +23,8 @@ This repository also contains separate apps that share nothing with BuildBrief:
 
 - [`connected/`](connected/README.md): **Connected Desktop**, a 2012-2013 style computer that runs in the browser, with its own web archive, programs and games.
 - [`apps/mobile/`](apps/mobile/README.md): **BuildBrief for iOS and Android**, the native mobile app. It shares this app's accounts, projects and AI.
+- [`apps/website/`](apps/website/README.md): **the official BuildBrief website and download center**, deployed as its own Vercel project. It links into this app and doesn't change it.
+- [`apps/desktop/`](apps/desktop/README.md): **BuildBrief for Windows**, a Tauri desktop app with a branded setup wizard and signed updates. It opens this app's workspace in a locked-down window.
 - [`plantpal/`](plantpal/README.md): **PlantPal**, an Expo mobile app that reminds you when to water your houseplants.
 - [`yal/`](yal/README.md): **YourAnimeList**, the anime database and forums shown inside the desktop's browser.
 - [`moneybeats/`](moneybeats/README.md): **MoneyBeats**, a Flutter offline music player for Android, iOS, Windows and the web, with a live Audio Studio. The web version is served by this app's Vercel deployment at **`/moneybeats`** (the files live in `public/moneybeats`).
@@ -139,6 +141,51 @@ project and previewed in an `<iframe sandbox>` **without** `allow-same-origin`,
 so the generated code runs in an opaque origin and can't touch BuildBrief's
 session, cookies or storage. Users can switch between phone and desktop
 previews, rebuild, or download the `.html` file.
+
+Keeping built apps error-free:
+
+- **Checked before saving** (`lib/app-checks.ts`): every script is compiled
+  with V8 and scanned with acorn for the bugs that most often break generated
+  apps: syntax errors, clashing top-level declarations, inline `onclick`
+  handlers that call functions the page can't see (or that resolve to
+  built-ins like `remove()`), and lookups for ids that don't exist. Anything
+  found goes back to Claude as small find/replace edits (`lib/app-edits.ts`),
+  re-checked, and only kept if it made things better.
+- **Never cut off**: if a build runs out of room, the builder asks Claude to
+  continue where it stopped, and every step respects the 300-second limit.
+- **Watched while playing** (`lib/app-runtime.ts`, mirrored in the mobile
+  app): previews get a small helper that swaps in memory storage when real
+  storage is blocked, keeps forms and links from blanking the app, and
+  reports errors to BuildBrief, which offers **Fix it for me**
+  (`POST /api/projects/:id/build-app` with `{ "fixErrors": [...] }`).
+- **Nothing lost**: if a rebuild or fix doesn't finish, the previous app
+  stays in place with a short note.
+
+Run the checker's tests with `npm test`.
+
+## Plans and payments
+
+Free, Pro ($9.99/month) and Pro+ ($20/month), billed with Stripe Checkout and
+the customer portal, enforced on the server for every AI request. The site
+also installs as an app (PWA). Setup steps, test cards and the go-live
+checklist are in [docs/BILLING.md](docs/BILLING.md).
+
+## Trust, privacy and launch readiness
+
+- Legal pages: `/privacy`, `/terms`, `/refunds`, `/cookies` and `/about`. Business
+  details they share (company, support email, minimum age, terms version) live in
+  `lib/site.ts`.
+- People can download all their data (Settings → Your data) or delete their account.
+- What's done, what was tested, and the decisions and legal review still needed:
+  [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
+- Open-source licences, fonts, icons and assets:
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Tests: `npm test` (unit), `npm run test:db` (database rules, needs Postgres) and
+  `npm run test:billing`. The last one runs the production build against
+  stripe-mock and covers billing, the PWA, security headers, links, accessibility
+  (axe-core), the privacy features, real sign-in, small phone screens, and a
+  walkthrough of the phone app (through its web build, if `apps/mobile` has its
+  packages installed).
 
 ## Project structure
 

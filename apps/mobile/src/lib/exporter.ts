@@ -1,7 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { Share } from "react-native";
+import { Platform, Share } from "react-native";
 import { briefSectionToMarkdown, fullBriefToMarkdown } from "@/shared/markdown";
 import type { BuildBrief, ProjectRow } from "@/shared/types";
 
@@ -51,6 +51,7 @@ export function exportContent(kind: Exclude<ExportKind, "app-html">, project: Pr
 
 /** Writes a file to the app's cache and opens the native share sheet. */
 export async function shareFile(filename: string, content: string, mime: string, uti?: string): Promise<void> {
+  if (Platform.OS === "web") return downloadInBrowser(filename, content, mime);
   const file = new File(Paths.cache, filename);
   if (file.exists) file.delete();
   file.create();
@@ -60,6 +61,18 @@ export async function shareFile(filename: string, content: string, mime: string,
   } else {
     await Share.share({ message: content });
   }
+}
+
+// The web preview has no file system or share sheet: save a normal download.
+function downloadInBrowser(filename: string, content: string, mime: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export async function copyText(text: string): Promise<void> {

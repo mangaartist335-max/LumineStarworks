@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { deleteAccount } from "@/lib/account";
 
 export interface SettingsActionState {
   error: string | null;
@@ -67,16 +68,9 @@ export async function deleteAccountAction(): Promise<{ error: string | null }> {
   } = await supabase.auth.getUser();
   if (!user) return { error: "You must be signed in." };
 
-  const { error } = await supabase.rpc("delete_my_account");
-  if (error) {
-    console.error("[settings.deleteAccount]", error);
-    return {
-      error:
-        error.code === "PGRST202"
-          ? "Account deletion isn't set up yet. Run supabase/migrations/0005_mobile_app.sql in Supabase."
-          : "Couldn't delete your account. Please try again.",
-    };
-  }
+  // Cancels any paid plan in Stripe first, then deletes the account.
+  const { error } = await deleteAccount(supabase, user);
+  if (error) return { error };
   await supabase.auth.signOut();
   return { error: null };
 }

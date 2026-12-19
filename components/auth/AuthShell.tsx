@@ -13,8 +13,8 @@ export function AuthShell({
   footer: React.ReactNode;
 }) {
   return (
-    <div className="relative flex min-h-full flex-1 items-center justify-center bg-radial-glow px-6 py-16">
-      <div className="absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,black_10%,transparent_75%)]" />
+    <main id="main" className="relative flex min-h-full flex-1 items-center justify-center bg-radial-glow px-6 py-16">
+      <div aria-hidden="true" className="absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,black_10%,transparent_75%)]" />
       <div className="relative w-full max-w-sm">
         <Link href="/" className="mb-8 flex justify-center">
           <Logo wordmarkClassName="text-base" />
@@ -28,6 +28,6 @@ export function AuthShell({
           {footer}
         </p>
       </div>
-    </div>
+    </main>
   );
 }

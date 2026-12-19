@@ -79,7 +79,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "social",
-    title: "Social Media Platform",
+    title: "Social Media App",
     emoji: "💬",
     type: "Mobile App",
     tagline: "Posts, likes, follows and a feed",

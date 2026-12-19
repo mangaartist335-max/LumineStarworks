@@ -33,6 +33,7 @@ export function SignInForm({
           type="email"
           autoComplete="email"
           placeholder="you@example.com"
+          defaultValue={state.values?.email}
           required
         />
       </div>
@@ -56,8 +57,8 @@ export function SignInForm({
         />
       </div>
       {error && (
-        <div className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+        <div role="alert" className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {error}
         </div>
       )}

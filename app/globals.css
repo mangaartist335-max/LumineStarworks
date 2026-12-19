@@ -9,7 +9,8 @@
   --border-strong: rgba(255, 255, 255, 0.16);
   --foreground: #f4f5f7;
   --muted: #9195a3;
-  --muted-foreground: #6d7280;
+  /* #80869a keeps small print readable (WCAG AA: 4.8:1+ on every surface). */
+  --muted-foreground: #80869a;
   --accent: #5b7cfa;
   --accent-violet: #9163f5;
   --accent-foreground: #ffffff;
@@ -81,8 +82,28 @@ body {
   color: transparent;
 }
 
+/* Slightly deeper than the brand accents so white text on buttons and
+   badges meets WCAG AA (4.7:1 and 5.1:1); the logo keeps the bright pair. */
 .accent-gradient {
-  background: linear-gradient(120deg, var(--accent), var(--accent-violet));
+  background: linear-gradient(120deg, #4a68ea, #7c4ee6);
+}
+
+/* A clear, consistent keyboard focus ring everywhere. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #8fa5ff;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .accent-gradient-text {

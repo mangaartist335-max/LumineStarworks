@@ -43,7 +43,10 @@ export default function Home() {
   const firstName = (name || session?.user.email?.split("@")[0] || "").split(" ")[0];
   const active = (projects ?? []).filter((p) => !p.archived_at);
   const continueBuilding = active.filter((p) => p.generation_status === "done" && p.status !== "completed").slice(0, 6);
-  const recent = active.slice(0, 3);
+  // Recent projects skips anything already in "Continue building" above it,
+  // so the same project never shows twice on the home screen.
+  const continuingIds = new Set(continueBuilding.map((p) => p.id));
+  const recent = active.filter((p) => !continuingIds.has(p.id)).slice(0, 3);
   const withPlan = active.filter((p) => p.plan);
   const totals = withPlan.reduce(
     (acc, p) => {
@@ -119,7 +122,10 @@ export default function Home() {
         <>
           {continueBuilding.length > 0 ? (
             <>
-              <SectionHeader title="Continue building" />
+              <SectionHeader
+                title="Continue building"
+                {...(recent.length === 0 ? { action: "See all", onAction: () => router.push("/(tabs)/projects") } : {})}
+              />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 20 }} style={{ marginHorizontal: -20, paddingLeft: 20 }}>
                 {continueBuilding.map((p) => (
                   <ProjectCard key={p.id} project={p} compact onPress={() => router.push(`/project/${p.id}`)} />
@@ -128,12 +134,16 @@ export default function Home() {
             </>
           ) : null}
 
-          <SectionHeader title="Recent projects" action="See all" onAction={() => router.push("/(tabs)/projects")} />
-          <View style={{ gap: 12 }}>
-            {recent.map((p) => (
-              <ProjectCard key={p.id} project={p} onPress={() => router.push(`/project/${p.id}`)} />
-            ))}
-          </View>
+          {recent.length > 0 ? (
+            <>
+              <SectionHeader title="Recent projects" action="See all" onAction={() => router.push("/(tabs)/projects")} />
+              <View style={{ gap: 12 }}>
+                {recent.map((p) => (
+                  <ProjectCard key={p.id} project={p} onPress={() => router.push(`/project/${p.id}`)} />
+                ))}
+              </View>
+            </>
+          ) : null}
         </>
       )}
 
